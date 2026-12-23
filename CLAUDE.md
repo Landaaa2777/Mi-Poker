@@ -19,6 +19,9 @@ originales (no copiar marca, assets ni textos de ningún sitio existente).
 - La etapa 7 (modos de Prisma: Doble cara y Sin tregua) la pedí el
   2026-11-01 y se cerró el mismo día, de seguido, sin parar entre hitos, como
   pedí. Ver "Etapa 7: modos de Prisma".
+- Revisión de fallos y mejoras: la pedí el 2026-12-06 ("revisa fallos o
+  bugs en el juego, luego busca mejoras e impleméntalas") y se cerró el
+  2026-12-23 en tres hitos, de seguido. Ver "Revisión de diciembre de 2026".
 - El juego de descarte se llama Prisma: lo decidí el 2026-10-17 (probé a
   llamarlo ONE y volví a Prisma).
 
@@ -436,6 +439,37 @@ Referencias que di (se toma la idea, nunca la marca ni los assets):
   etapa 4, donde decidí dejar que se elija la opción recomendada y se anote
   aquí).
 
+## Revisión de diciembre de 2026 (fallos y mejoras)
+Hitos (un commit cada uno):
+1. Fallos (completado):
+   - Prisma Clásico con "acumular +2/+4": el motor apunta en `events` un
+     suceso `stack` con la cuenta, como Sin tregua; antes la mesa no veía la
+     cuenta hasta sincronizar. (Único cambio en un motor: no toca reglas.)
+   - El selector de color o de rival se cierra solo si la carta deja de ser
+     jugable (`usePlayFlow.tsx`): en una sala, al acabarse el tiempo, quedaba
+     abierto y el servidor rechazaba la jugada.
+   - Mesa de Prisma: "7 cartas" ya no se parte en dos líneas cerca del borde
+     (`w-max` en las placas); "+N acumuladas" va colgado debajo del color en
+     juego; el rótulo del mazo va en líneas cortas (en el móvil se metía bajo
+     el descarte).
+   - Salas: al cambiar el modo de Prisma, la meta habitual cambia con él
+     (`games/prisma/target.ts`, compartido con la pantalla de inicio).
+   - Blackjack: el arco de los asientos no pasa de 120° (con 4 bots, los de
+     los extremos chocaban con el zapato y la bandeja del crupier).
+2. Mejoras en la mesa de Prisma (completado), elegidas por mí sin preguntar
+   porque pediste implementarlas; se pueden cambiar:
+   - Mano ordenada por palo por defecto (números, luego acciones, comodines al
+     final; `handOrder.ts`), con un botón para el orden de llegada guardado en
+     `settings.ts` (`sortHand`). Es solo cómo se ve.
+   - Botón "Cartas": guía de las cartas del modo en juego (`guide.ts`,
+     `CardGuide.tsx`), con vocabulario propio (hay un test que lo vigila).
+   - Las cartas no jugables se oscurecen (sin transparencia) y solo en mi
+     turno; fuera de él la mano se ve entera.
+   - Sin tregua: la placa avisa en rojo desde 5 cartas antes del desborde
+     ("21 de 25 cartas").
+3. Repaso (completado): probado en el navegador (2D, 3D, móvil y una sala de
+   Prisma), todos los tests, README y este archivo.
+
 ## Etapa 7: modos de Prisma (Doble cara y Sin tregua)
 Decisiones del 2026-11-01:
 - Prisma tiene tres modos, que elige quien empieza la partida (o el anfitrión
@@ -798,6 +832,10 @@ Vista 3D a elegir con la 2D, cartas con física y fichas en la mesa (ver
 ### Etapa 7: modos de Prisma (completa el 2026-11-01)
 Doble cara y Sin tregua, contra bots y en las salas, en 2D y en 3D (ver
 "Etapa 7: modos de Prisma").
+
+### Revisión de fallos y mejoras (completa el 2026-12-23)
+Fallos de Prisma, las salas y el blackjack, y ayudas en la mesa de Prisma (ver
+"Revisión de diciembre de 2026").
 
 ## Visión futura (solo referencia, NO implementar todavía)
 - Publicar la plataforma en un servidor (HTTPS, límites de cuentas) para

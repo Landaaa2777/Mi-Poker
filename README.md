@@ -30,6 +30,9 @@ canjean por nada.
 - Etapa 7 (completa): dos modos nuevos de Prisma, **Doble cara** (cartas de
   luz y de sombra que el Eclipse voltea) y **Sin tregua** (168 cartas, cargas
   que se acumulan, la Ruleta y el desborde), contra bots y en las salas.
+- Revisión (diciembre de 2026): fallos corregidos en Prisma, las salas y el
+  blackjack, y ayudas nuevas en la mesa de Prisma (mano ordenada, guía de
+  cartas y aviso de desborde).
 
 Las partidas y las salas viven en la memoria del servidor y se pierden al
 cerrarlo; las cuentas sí se guardan.
@@ -250,9 +253,25 @@ se juegan contra bots y en las salas, en 2D y en 3D.
   comodines se juegan siempre, sin desafío.
 
 Jugando a puntos, la meta habitual es 500 (en Sin tregua, 1000, y cada
-eliminado de la ronda vale 250 puntos para el ganador). Las opciones de la
-casa (acumular +2 y +4) son solo del Clásico; el desafío, del Clásico y de
-Doble cara.
+eliminado de la ronda vale 250 puntos para el ganador). Al cambiar de modo,
+la meta habitual cambia con él, también en las salas (una meta escrita a mano
+no se toca). Las opciones de la casa (acumular +2 y +4) son solo del Clásico;
+el desafío, del Clásico y de Doble cara.
+
+#### Ayudas en la mesa de Prisma
+
+- Tu mano sale **ordenada por palo**: números de menor a mayor, luego las
+  acciones y los comodines al final. El botón **Ordenadas por palo** (arriba a
+  la derecha de la mano) la deja en el orden en que llegan las cartas; el
+  navegador lo recuerda. Ordenar es solo cómo se ve: la jugada es la misma.
+- El botón **Cartas** (arriba a la izquierda de la mano) abre una guía con lo
+  que hace cada carta del modo en juego, sin salir de la partida.
+- En tu turno, las cartas que no puedes jugar se oscurecen; fuera de tu turno
+  la mano se ve entera, para ir pensando la jugada.
+- En Sin tregua, la placa avisa en rojo cuando alguien se acerca al desborde
+  ("21 de 25 cartas").
+- Con las opciones de la casa (acumular +2 y +4), la cuenta acumulada se ve
+  junto al color en juego ("+4 acumuladas"), igual que en Sin tregua.
 
 ## Cuentas
 
