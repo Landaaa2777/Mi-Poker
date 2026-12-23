@@ -378,6 +378,20 @@ def test_stacking_draw_four_turns_off_the_challenge():
     assert len(game.players[2].hand) == 10
 
 
+def test_stacking_in_classic_writes_the_running_count_in_the_log():
+    """Cada carga acumulada deja un suceso "stack" con la cuenta, como en Sin tregua."""
+    game = rigged(
+        ["panal-carga panal-1", "halo-carga halo-1", "astro-1 astro-2"], "panal-7", stack_draw2=True
+    )
+    game.play(0, card_id(game, 0, "panal-carga"))
+    game.play(1, card_id(game, 1, "halo-carga"))
+    stacks = [(event.seat, event.count) for event in game.events if event.kind == "stack"]
+    assert stacks == [(1, 2), (2, 4)]
+    four = rigged(["camaleon4 halo-1", "camaleon4 astro-1", "cumbre-1 cumbre-2"], "panal-7", stack_draw4=True)
+    four.play(0, card_id(four, 0, "camaleon4"), HALO)
+    assert [(event.seat, event.count) for event in four.events if event.kind == "stack"] == [(1, 4)]
+
+
 def test_stacking_is_off_by_default():
     rules = PrismaRules()
     assert not rules.stack_draw2 and not rules.stack_draw4 and rules.challenge and not rules.scoring

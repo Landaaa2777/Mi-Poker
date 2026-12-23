@@ -4,6 +4,7 @@ import { Field, INPUT } from "../../../shared/components/form";
 import type { OptionValues } from "../../../shared/options";
 import { CardFaceArt } from "../cardArt";
 import { PrismaIcon } from "../icon";
+import { withUsualTarget } from "../target";
 import type { Card, Mode, Options, PrismaConfig } from "../types";
 
 // Cartas de muestra para la cabecera, según el modo.
@@ -49,8 +50,6 @@ const HOW_TO: Record<Mode, string[]> = {
     "Quien llega a 25 cartas queda fuera de la ronda. Gana quien se vacía la mano o el último que quede.",
   ],
 };
-// Meta habitual de cada modo, si se juega a puntos.
-const USUAL_TARGET: Record<Mode, number> = { clasico: 500, doble_cara: 500, sin_tregua: 1000 };
 
 interface Props {
   options: Options;
@@ -66,14 +65,8 @@ export function StartScreen({ options, initial, accountName, onStart, onCancel }
   const mode: Mode = config.mode ?? "clasico";
 
   function change(changes: Partial<PrismaConfig>) {
-    setConfig((current) => {
-      const next = { ...current, ...changes };
-      // Al cambiar de modo, si la meta era la habitual, pasa a la habitual del nuevo.
-      if (changes.mode && changes.mode !== current.mode && current.target === USUAL_TARGET[current.mode ?? "clasico"]) {
-        next.target = USUAL_TARGET[changes.mode];
-      }
-      return next;
-    });
+    // Al cambiar de modo, si la meta era la habitual, pasa a la habitual del nuevo.
+    setConfig((current) => withUsualTarget(current, changes));
   }
 
   function submit(event: FormEvent) {

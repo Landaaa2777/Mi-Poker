@@ -59,6 +59,8 @@ const PORTRAIT: Layout = {
 const CENTERED = "absolute -translate-x-1/2 -translate-y-1/2";
 const BOTTOM_CENTERED = "absolute -translate-x-1/2 -translate-y-full"; // colgado de su borde de abajo
 const TOP_CENTERED = "absolute -translate-x-1/2"; // colgado de su borde de arriba
+// Las placas llevan además `w-max`: cerca del borde de la mesa, un elemento
+// absoluto se estrecha y partía en dos líneas el "7 cartas".
 const cardWidth = (width: number) => ({ "--card-w": `${width}px` }) as CSSProperties;
 const MAX_BACKS = 7; // dorsos dibujados por rival; si tiene más, se ve el número
 // Doble cara: de los rivales se ve la otra cara de cada carta, así que se
@@ -136,7 +138,7 @@ function Seat({ player, turn, thinking, compact, withBacks = true, double = fals
         <Avatar name={player.name} size={compact ? 32 : 40} ring={ring} />
         <div className="leading-tight">
           <div className="max-w-[7.5rem] truncate text-sm font-semibold">{player.name}</div>
-          <div className="text-xs font-bold tabular-nums text-amber-300">
+          <div className="whitespace-nowrap text-xs font-bold tabular-nums text-amber-300">
             {player.out ? "Fuera de la ronda" : `${player.count} ${player.count === 1 ? "carta" : "cartas"}`}
           </div>
         </div>
@@ -243,10 +245,19 @@ export function PrismaTable({ frame, me, canDraw, onDraw, settled }: Props) {
       <span data-zone="prisma-deck" className="card keep-3d relative block"><PrismaCard card={null} back={deckFace} night={night} /></span>
     </button>
   );
+  // En líneas cortas, una debajo de otra: en una sola, en el móvil se metía
+  // por debajo del descarte.
   const deckLabel = (
-    <span className="text-[11px] font-semibold tabular-nums text-amber-100/75">
-      {canDraw ? (frame.mode === "sin_tregua" && !pendingDraw ? "Pulsa para robar hasta poder" : "Pulsa para robar") : `Mazo · ${frame.drawCount}`}
-      {frame.asideCount > 0 && ` · Apartadas · ${frame.asideCount}`}
+    <span className="flex flex-col items-center whitespace-nowrap text-center text-[11px] font-semibold leading-tight tabular-nums text-amber-100/75">
+      {canDraw ? (
+        <span>
+          Pulsa para robar
+          {frame.mode === "sin_tregua" && !pendingDraw && <span className="block">hasta poder</span>}
+        </span>
+      ) : (
+        <span>Mazo · {frame.drawCount}</span>
+      )}
+      {frame.asideCount > 0 && <span>Apartadas · {frame.asideCount}</span>}
     </span>
   );
 
@@ -268,14 +279,18 @@ export function PrismaTable({ frame, me, canDraw, onDraw, settled }: Props) {
     </span>
   );
 
+  // Las cargas acumuladas, colgadas debajo del color en juego (sin moverlo):
+  // antes iban en el centro y tapaban el nombre del color.
+  const pendingBadge = pendingDraw > 0 && (
+    <div className="absolute left-1/2 top-full mt-1.5 -translate-x-1/2">
+      <div key={pendingDraw} className="pop-in whitespace-nowrap rounded-full bg-rose-700 px-3 py-1 text-sm font-black text-white shadow">
+        +{pendingDraw} acumuladas
+      </div>
+    </div>
+  );
+
   const notices = (
     <>
-      {pendingDraw > 0 && (
-        <div className={`${CENTERED} pop-in rounded-full bg-rose-700 px-3 py-1 text-sm font-black text-white shadow`} style={place.overTable({ x: layout.center.x, y: layout.center.y + layout.card * 0.95 })}>
-          +{pendingDraw} acumuladas
-        </div>
-      )}
-
       {frame.shown && (
         <div className={CENTERED} style={place.overTable({ x: layout.center.x, y: layout.center.y + layout.card * 0.95 + (compact ? 40 : 46) })}>
           <ShownCards shown={frame.shown} compact={compact} />
@@ -325,11 +340,14 @@ export function PrismaTable({ frame, me, canDraw, onDraw, settled }: Props) {
             </div>
             <div className={`${CENTERED} flex flex-col items-center gap-1.5`} style={place.onTable(discard)}>
               {discardPile}
-              {colorLabel}
+              <div className="relative">
+                {colorLabel}
+                {pendingBadge}
+              </div>
             </div>
             {notices}
             {rivals.map((player, index) => (
-              <div key={player.seat} className={CENTERED} style={place.onTable(points[index])}>
+              <div key={player.seat} className={`${CENTERED} w-max`} style={place.onTable(points[index])}>
                 {glows[index] && (
                   <div className={`${CENTERED} glow-turn left-1/2 top-1/2 h-[220px] w-[220px] rounded-full bg-[radial-gradient(closest-side,rgb(254_249_195/0.2),transparent)]`} />
                 )}
@@ -345,7 +363,7 @@ export function PrismaTable({ frame, me, canDraw, onDraw, settled }: Props) {
                 </div>
               </div>
             ))}
-            <div className={CENTERED} style={place.onTable(layout.me)}>
+            <div className={`${CENTERED} w-max`} style={place.onTable(layout.me)}>
               <Seat player={mine} turn={frame.turn === me} thinking={false} compact={compact} />
             </div>
           </>
@@ -397,12 +415,13 @@ export function PrismaTable({ frame, me, canDraw, onDraw, settled }: Props) {
           </div>
           <div className={CENTERED} style={place.overTable({ x: discard.x, y: discard.y + cardHalf + 22 })}>
             {colorLabel}
+            {pendingBadge}
           </div>
           {notices}
           {rivals.map((player, index) => (
             <div
               key={player.seat}
-              className={TOP_CENTERED}
+              className={`${TOP_CENTERED} w-max`}
               style={place.overTable({ x: points[index].x, y: seatTop(points[index]) + backHeight + 8 })}
             >
               <Seat
@@ -414,7 +433,7 @@ export function PrismaTable({ frame, me, canDraw, onDraw, settled }: Props) {
               />
             </div>
           ))}
-          <div className={CENTERED} style={place.overTable(layout.me)}>
+          <div className={`${CENTERED} w-max`} style={place.overTable(layout.me)}>
             <Seat player={mine} turn={frame.turn === me} thinking={false} compact={compact} />
           </div>
         </>

@@ -783,6 +783,9 @@ class PrismaGame:
             self.pending_draw += 2
             self.pending_kind = Kind.CARGA
             self.turn = victim
+            # Como en Sin tregua, el registro apunta la cuenta acumulada para que
+            # la mesa la enseñe paso a paso (antes solo se veía al sincronizar).
+            self.events.append(Event("stack", self.turn, count=self.pending_draw))
         elif kind in (Kind.CARGA, Kind.CARGA1, Kind.CARGA5):
             self._draw_cards(victim, card.draw_value, kind.value)
             self.events.append(Event("skip", victim))
@@ -791,6 +794,7 @@ class PrismaGame:
             self.pending_draw += 4
             self.pending_kind = Kind.CAMALEON4
             self.turn = victim
+            self.events.append(Event("stack", self.turn, count=self.pending_draw))
         elif kind in RESTRICTED:
             if self.rules.challenge_active:
                 self.wild = WildPlay(seat, kind, bluff)

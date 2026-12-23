@@ -63,7 +63,10 @@ const LANDSCAPE: Layout = {
   bot: { width: 172, height: 50, avatar: 40, card: 46 },
   human: { width: 224, height: 58, avatar: 50, card: 62 },
   seats: (count) => {
-    const spread = Math.min(136, 34 * count + 2); // con pocos jugadores, más juntos
+    // Con pocos jugadores, más juntos. Con cuatro o cinco, el arco no pasa de
+    // 120°: más abiertos, los de los extremos subían tanto que sus cartas y su
+    // total chocaban con el zapato y con la bandeja del crupier.
+    const spread = Math.min(120, 30 * count + 2);
     return arc({ x: 560, y: 150 }, { x: 440, y: 345 }, 90 - spread / 2, 90 + spread / 2)(count);
   },
 };

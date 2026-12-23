@@ -4,7 +4,7 @@
 // Eclipse que deja arriba un comodín) y el de la Ruleta que te han echado.
 // Lo usan igual la partida contra bots y la mesa de una sala.
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { KIND_NAMES } from "./cardArt";
 import { ColorPicker } from "./components/ColorPicker";
 import { TargetPicker } from "./components/TargetPicker";
@@ -27,8 +27,16 @@ export function usePlayFlow(
   settled: boolean,
   send: (message: ClientMessage) => void,
 ): { play: (card: Card) => void; dialogs: ReactNode } {
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [stored, setPending] = useState<Pending | null>(null);
   const legal = state?.legal;
+  // Si la carta ya no se puede jugar (se acabó el tiempo en una sala y el
+  // servidor jugó por ti, o cambió la mesa), la pregunta se cierra sola: si no,
+  // quedaría abierta y al elegir el servidor rechazaría la jugada.
+  const stale = stored !== null && !(legal?.play ?? []).includes(stored.card.id);
+  const pending = stale ? null : stored;
+  useEffect(() => {
+    if (stale) setPending(null);
+  }, [stale]);
   const mustChoose = settled && legal?.choose_color === true;
   const roulette = settled && legal?.roulette === true;
 

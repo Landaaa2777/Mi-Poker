@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { GAME_ICONS } from "../../games";
+import { withUsualTarget } from "../../games/prisma/target";
 import { fetchGames, type GameEntry } from "../../hub/hub";
 import { Avatar } from "../../shared/components/Avatar";
 import { ConfigPanel } from "../../shared/components/ConfigPanel";
@@ -157,7 +158,8 @@ function HostOptions({ sala, send }: { sala: SalaView; send: (message: object) =
       .find((found) => found !== null) ?? null;
 
   function change(changes: OptionValues) {
-    const next = { ...draft, ...changes };
+    // En Prisma, al cambiar de modo la meta habitual cambia con él (500 o 1000).
+    const next = sala.game === "prisma" ? withUsualTarget(draft, changes) : { ...draft, ...changes };
     setDraft(next);
     window.clearTimeout(pending.current);
     pending.current = window.setTimeout(() => {
