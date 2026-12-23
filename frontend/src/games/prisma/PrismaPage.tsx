@@ -107,6 +107,8 @@ export default function PrismaPage() {
             playable={myTurn ? server.legal.play : []}
             drawn={server.drawn}
             disabled={waiting || !myTurn}
+            idle={!myTurn}
+            mode={frame.mode}
             onPlay={play}
             night={frame.side === "sombra"}
             from={frame.handFrom !== null ? seatZone(frame.handFrom) : undefined}

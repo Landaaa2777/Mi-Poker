@@ -71,6 +71,8 @@ export default function PrismaRoom({ play }: RoomViewProps) {
         playable={myTurn ? server.legal.play : []}
         drawn={server.drawn}
         disabled={waiting || !myTurn}
+        idle={!myTurn}
+        mode={frame.mode}
         onPlay={playCard}
         night={frame.side === "sombra"}
         from={frame.handFrom !== null ? seatZone(frame.handFrom) : undefined}

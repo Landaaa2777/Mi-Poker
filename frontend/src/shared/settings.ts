@@ -15,6 +15,8 @@ export interface Settings {
   effectsVolume: number;
   /** Silenciar todo, sin perder los volúmenes elegidos. */
   muted: boolean;
+  /** Prisma: enseñar mi mano ordenada por palo (si no, en el orden en que llegan). */
+  sortHand: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -23,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   musicVolume: 0.5, // al cuadrado queda en un cuarto: música baja por defecto
   effectsVolume: 0.7,
   muted: false,
+  sortHand: true,
 };
 
 const STORAGE_KEY = "mi-poker.settings";
@@ -43,13 +46,14 @@ export function parseSettings(text: string | null): Settings {
     return DEFAULT_SETTINGS;
   }
   if (typeof saved !== "object" || saved === null) return DEFAULT_SETTINGS;
-  const { animations, view, musicVolume, effectsVolume, muted } = saved as Record<string, unknown>;
+  const { animations, view, musicVolume, effectsVolume, muted, sortHand } = saved as Record<string, unknown>;
   return {
     animations: typeof animations === "boolean" ? animations : null,
     view: view === "2d" || view === "3d" ? view : null,
     musicVolume: volume(musicVolume, DEFAULT_SETTINGS.musicVolume),
     effectsVolume: volume(effectsVolume, DEFAULT_SETTINGS.effectsVolume),
     muted: typeof muted === "boolean" ? muted : DEFAULT_SETTINGS.muted,
+    sortHand: typeof sortHand === "boolean" ? sortHand : DEFAULT_SETTINGS.sortHand,
   };
 }
 

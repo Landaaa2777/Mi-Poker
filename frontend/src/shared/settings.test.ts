@@ -24,11 +24,17 @@ describe("parseSettings", () => {
   });
 
   it("lee lo guardado", () => {
-    const saved = { animations: false, view: "3d", musicVolume: 0.1, effectsVolume: 1, muted: true };
+    const saved = { animations: false, view: "3d", musicVolume: 0.1, effectsVolume: 1, muted: true, sortHand: false };
     expect(parseSettings(JSON.stringify(saved))).toEqual(saved);
     expect(parseSettings('{"animations":true}').animations).toBe(true);
     expect(parseSettings('{"musicVolume":0}').musicVolume).toBe(0);
     expect(parseSettings('{"view":"2d"}').view).toBe("2d");
+  });
+
+  it("la mano de Prisma sale ordenada salvo que se haya elegido otra cosa", () => {
+    expect(DEFAULT_SETTINGS.sortHand).toBe(true);
+    expect(parseSettings('{"sortHand":false}').sortHand).toBe(false);
+    expect(parseSettings('{"sortHand":"no"}').sortHand).toBe(true);
   });
 
   it("solo acepta las vistas 2d y 3d; lo demás cuenta como no elegido", () => {

@@ -82,7 +82,13 @@ interface SeatProps {
   withBacks?: boolean; // en 2D, los dorsos van con la placa; en 3D, tumbados en el tapete
   double?: boolean; // Doble cara: se ve la otra cara de sus cartas
   night?: boolean; // Doble cara: la mesa está en la cara de sombra
+  limit?: number; // Sin tregua: con estas cartas, fuera de la ronda
 }
+
+// Sin tregua: con 25 cartas se queda fuera (MERCY_LIMIT en el motor). Desde 5
+// antes, la placa lo avisa en rojo: "21 de 25 cartas".
+const MERCY_LIMIT = 25;
+const MERCY_WARNING = 5;
 
 /** Ancho de las cartas de un rival. */
 const backWidth = (compact: boolean, double: boolean) => (compact ? (double ? 24 : 22) : double ? 30 : 28);
@@ -127,7 +133,8 @@ function ShownCards({ shown, compact }: { shown: Shown; compact: boolean }) {
 }
 
 /** Un rival (o yo): placa con avatar, nombre y cuántas cartas tiene, y sus avisos. */
-function Seat({ player, turn, thinking, compact, withBacks = true, double = false, night = false }: SeatProps) {
+function Seat({ player, turn, thinking, compact, withBacks = true, double = false, night = false, limit }: SeatProps) {
+  const near = limit !== undefined && !player.out && player.count >= limit - MERCY_WARNING;
   const ring = player.vulnerable ? "ring-rose-400" : turn ? "ring-amber-300" : "ring-white/25";
   return (
     <div className={`flex flex-col items-center gap-1.5 ${player.out ? "opacity-55 grayscale" : ""}`} data-prisma-seat={player.seat}>
@@ -138,8 +145,15 @@ function Seat({ player, turn, thinking, compact, withBacks = true, double = fals
         <Avatar name={player.name} size={compact ? 32 : 40} ring={ring} />
         <div className="leading-tight">
           <div className="max-w-[7.5rem] truncate text-sm font-semibold">{player.name}</div>
-          <div className="whitespace-nowrap text-xs font-bold tabular-nums text-amber-300">
-            {player.out ? "Fuera de la ronda" : `${player.count} ${player.count === 1 ? "carta" : "cartas"}`}
+          <div
+            className={`whitespace-nowrap text-xs font-bold tabular-nums ${near ? "text-rose-300" : "text-amber-300"}`}
+            title={near ? `Con ${limit} cartas queda fuera de la ronda` : undefined}
+          >
+            {player.out
+              ? "Fuera de la ronda"
+              : near
+                ? `${player.count} de ${limit} cartas`
+                : `${player.count} ${player.count === 1 ? "carta" : "cartas"}`}
           </div>
         </div>
         {player.out && (
@@ -215,6 +229,7 @@ export function PrismaTable({ frame, me, canDraw, onDraw, settled }: Props) {
   const discard = { x: layout.center.x + layout.card * 0.6, y: layout.center.y };
   const double = frame.mode === "doble_cara";
   const night = double && frame.side === "sombra";
+  const limit = frame.mode === "sin_tregua" ? MERCY_LIMIT : undefined;
   const backHeight = backWidth(compact, double) * 1.4;
   const pendingDraw = frame.pending;
   // En la sombra el paño se oscurece (con un fundido: solo cambia la opacidad).
@@ -357,6 +372,7 @@ export function PrismaTable({ frame, me, canDraw, onDraw, settled }: Props) {
                     turn={frame.turn === player.seat}
                     thinking={settled && frame.turn === player.seat}
                     compact={compact}
+                    limit={limit}
                     double={double}
                     night={night}
                   />
@@ -364,7 +380,7 @@ export function PrismaTable({ frame, me, canDraw, onDraw, settled }: Props) {
               </div>
             ))}
             <div className={`${CENTERED} w-max`} style={place.onTable(layout.me)}>
-              <Seat player={mine} turn={frame.turn === me} thinking={false} compact={compact} />
+              <Seat player={mine} turn={frame.turn === me} thinking={false} compact={compact} limit={limit} />
             </div>
           </>
         }
@@ -429,12 +445,13 @@ export function PrismaTable({ frame, me, canDraw, onDraw, settled }: Props) {
                 turn={frame.turn === player.seat}
                 thinking={settled && frame.turn === player.seat}
                 compact={compact}
+                limit={limit}
                 withBacks={false}
               />
             </div>
           ))}
           <div className={`${CENTERED} w-max`} style={place.overTable(layout.me)}>
-            <Seat player={mine} turn={frame.turn === me} thinking={false} compact={compact} />
+            <Seat player={mine} turn={frame.turn === me} thinking={false} compact={compact} limit={limit} />
           </div>
         </>
       }
