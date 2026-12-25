@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatChips } from "../../../shared/format";
 import { ACTION_LABEL, handProfit } from "../describe";
-import type { ActionName, GameState } from "../types";
+import type { ActionName, Advice, GameState } from "../types";
 
 // Fichas para apostar: cada una suma su valor a la apuesta. Van de 10 en 10.
 const CHIPS = [
@@ -105,19 +105,21 @@ interface ActionProps {
   legal: ActionName[];
   disabled: boolean;
   onAction: (action: ActionName) => void;
+  recommended?: ActionName | null; // la jugada que aconseja la pista (se resalta), si está activada
 }
 
 /** Las jugadas que se pueden hacer ahora con la mano en juego. */
-export function ActionControls({ legal, disabled, onAction }: ActionProps) {
+export function ActionControls({ legal, disabled, onAction, recommended = null }: ActionProps) {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {ACTION_ORDER.filter((action) => legal.includes(action)).map((action) => (
         <button
           key={action}
           type="button"
-          className={`${ACTION_STYLE[action]} h-14 px-4 text-base uppercase tracking-wide ${action === "hit" || action === "stand" ? "sm:col-span-1" : ""}`}
+          className={`${ACTION_STYLE[action]} h-14 px-4 text-base uppercase tracking-wide ${action === "hit" || action === "stand" ? "sm:col-span-1" : ""} ${action === recommended ? "advised" : ""}`}
           disabled={disabled}
           onClick={() => onAction(action)}
+          aria-describedby={action === recommended ? HINT_ID : undefined}
         >
           {ACTION_LABEL[action]}
         </button>
@@ -126,14 +128,69 @@ export function ActionControls({ legal, disabled, onAction }: ActionProps) {
   );
 }
 
+const HINT_ID = "blackjack-hint"; // el texto de la pista, para los lectores de pantalla
+
+// Lo recomendable, en palabras: "Lo recomendable: pedir".
+const ADVICE_WORDS: Record<Advice, string> = {
+  hit: "pedir",
+  stand: "plantarse",
+  double: "doblar",
+  split: "dividir",
+  surrender: "rendirse",
+  no_insurance: "no asegurarte",
+};
+
+interface HintProps {
+  advice: Advice | null | undefined; // lo que recomienda el servidor ahora
+  on: boolean; // la pista está activada
+  onToggle: (on: boolean) => void;
+}
+
+/**
+ * La pista de estrategia básica: su interruptor y, si está activada, lo que
+ * recomienda para la mano en juego. La calcula el servidor con mi mano y la
+ * carta vista del crupier, como un bot Difícil: nunca con la tapada.
+ */
+export function StrategyHint({ advice, on, onToggle }: HintProps) {
+  return (
+    <div className="flex min-h-8 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <p id={HINT_ID} className="text-sm text-amber-100" aria-live="polite">
+        {on && advice ? (
+          <>
+            Lo recomendable: <strong className="text-amber-200">{ADVICE_WORDS[advice]}</strong>
+          </>
+        ) : (
+          " "
+        )}
+      </p>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        className="ml-auto flex items-center gap-2 rounded-full px-1 py-0.5 text-xs font-semibold text-stone-300 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+        onClick={() => onToggle(!on)}
+        title="Enseña la jugada que recomienda la estrategia básica"
+      >
+        <span>Pista de estrategia</span>
+        <span className={`relative h-5 w-9 shrink-0 rounded-full ${on ? "bg-amber-400" : "bg-white/15"}`} aria-hidden>
+          <span
+            className={`switch-knob absolute left-0 top-0.5 h-4 w-4 rounded-full bg-white shadow ${on ? "translate-x-[18px]" : "translate-x-0.5"}`}
+          />
+        </span>
+      </button>
+    </div>
+  );
+}
+
 interface InsuranceProps {
   cost: number;
   disabled: boolean;
   onDecide: (take: boolean) => void;
+  advised?: boolean; // la pista está activada: se resalta "Sin seguro"
 }
 
 /** El crupier enseña un As: ¿seguro? */
-export function InsurancePrompt({ cost, disabled, onDecide }: InsuranceProps) {
+export function InsurancePrompt({ cost, disabled, onDecide, advised = false }: InsuranceProps) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-amber-100">
@@ -144,7 +201,13 @@ export function InsurancePrompt({ cost, disabled, onDecide }: InsuranceProps) {
         <button type="button" className="btn-gold h-12 flex-1 px-4" disabled={disabled} onClick={() => onDecide(true)}>
           Asegurarme
         </button>
-        <button type="button" className="btn-dark h-12 flex-1 px-4" disabled={disabled} onClick={() => onDecide(false)}>
+        <button
+          type="button"
+          className={`btn-dark h-12 flex-1 px-4 ${advised ? "advised" : ""}`}
+          disabled={disabled}
+          onClick={() => onDecide(false)}
+          aria-describedby={advised ? HINT_ID : undefined}
+        >
           Sin seguro
         </button>
       </div>

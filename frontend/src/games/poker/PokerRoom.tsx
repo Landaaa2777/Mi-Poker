@@ -10,9 +10,11 @@ import { Controls } from "./components/Controls";
 import { HandLog } from "./components/HandLog";
 import { ResultPanel } from "./components/ResultPanel";
 import { Table } from "./components/Table";
+import { TableTools } from "./components/TableTools";
 import { tableEffects } from "./effects";
 import { streetName } from "./format";
 import type { GameState } from "./types";
+import { useLastHand } from "./useLastHand";
 import { usePlayback } from "./usePlayback";
 
 /**
@@ -40,6 +42,8 @@ export default function PokerRoom({ play }: RoomViewProps) {
 
   const settled = !busy;
   const myTurn = settled && server?.legal_actions != null;
+  // La última mano terminada, para el botón "Ver la última mano".
+  const lastHand = useLastHand(server, settled);
   useEffect(() => {
     if (myTurn) audio.play("turn");
   }, [myTurn]);
@@ -90,7 +94,7 @@ export default function PokerRoom({ play }: RoomViewProps) {
             </div>
           )}
         </section>
-        <HandLog frame={frame} />
+        <HandLog frame={frame} tools={<TableTools frame={frame} lastHand={lastHand} myTurn={myTurn} />} />
       </div>
     </>
   );

@@ -20,6 +20,7 @@ from games.poker.engine import (
     player_view,
 )
 
+from .hints import my_hand_names
 from .protocol import CLIENT_MESSAGE, NOTICE, NewGame, NextHand, PlayerAction, TableConfig, options
 
 HUMAN_SEAT = 0
@@ -213,6 +214,8 @@ class GameSession:
             game_over=game.is_over,
             winner_seat=winner.seat if winner else None,
             balance=self.account.balance() if self.account else None,
+            # Qué mano llevo con mis cartas y las comunitarias: solo en mi vista.
+            my_hand=my_hand_names(game, HUMAN_SEAT),
         )
         return state
 

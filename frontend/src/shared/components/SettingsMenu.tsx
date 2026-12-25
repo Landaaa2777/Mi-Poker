@@ -137,6 +137,21 @@ export function SettingsMenu({ settings, animations, reducedMotion, view, onChan
 
           <div className="border-t border-amber-400/25 pt-3">
             <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
+              <span>Pista de estrategia en el blackjack</span>
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-amber-400"
+                checked={settings.blackjackHint}
+                onChange={(event) => onChange({ blackjackHint: event.target.checked })}
+              />
+            </label>
+            <p className="mt-1 text-xs text-stone-400">
+              Cuando te toca, te dice la jugada de la estrategia básica y la resalta.
+            </p>
+          </div>
+
+          <div className="border-t border-amber-400/25 pt-3">
+            <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
               <span>Animaciones</span>
               <input
                 type="checkbox"

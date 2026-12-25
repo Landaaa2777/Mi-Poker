@@ -219,6 +219,8 @@ function SeatPlaque({ seat, frame, size, scale, avatarSide, thinking, withCards 
     note = "Pensando…";
     noteColor = "text-amber-200";
   }
+  // Para mí, en vez de esa línea: qué mano llevo con lo que se ve en la mesa.
+  const myHand = seat.isHuman ? frame.myHand : null;
 
   return (
     <div className="relative" style={{ width: size.width }}>
@@ -282,9 +284,22 @@ function SeatPlaque({ seat, frame, size, scale, avatarSide, thinking, withCards 
         </span>
       )}
 
-      <div className={`absolute inset-x-0 top-full mt-1 truncate text-center text-[11px] ${noteColor}`}>
-        {note}
-      </div>
+      {myHand ? (
+        <div className="absolute inset-x-0 top-full mt-1.5 flex justify-center">
+          <span
+            key={myHand.name}
+            data-zone="my-hand"
+            title="Tu mano con las cartas que se ven"
+            className={`pop-in max-w-full truncate rounded-full bg-black/55 px-2.5 py-0.5 text-xs shadow ${seat.handName ? "font-bold text-amber-200" : "font-semibold text-amber-100"}`}
+          >
+            {seat.status === "all_in" ? `All-in · ${myHand.name}` : myHand.name}
+          </span>
+        </div>
+      ) : (
+        <div className={`absolute inset-x-0 top-full mt-1 truncate text-center text-[11px] ${noteColor}`}>
+          {note}
+        </div>
+      )}
     </div>
   );
 }

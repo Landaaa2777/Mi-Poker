@@ -33,6 +33,7 @@ from games.poker.engine import (
     player_view,
 )
 
+from .hints import my_hand_names
 from .protocol import NOTICE, PlayerAction
 
 # En una sala solo se juega la mano: empezar, repartir y terminar lo lleva la sala.
@@ -114,6 +115,8 @@ class PokerRoom(RoomTable):
             balance=person.account.balance() if person and person.account else None,
             timer=self.timer.describe(),
             next_hand_in=self.pause_left(),
+            # Qué mano lleva esta persona: solo en su vista, nunca en la de las demás.
+            my_hand=my_hand_names(game, seat),
         )
         return state
 

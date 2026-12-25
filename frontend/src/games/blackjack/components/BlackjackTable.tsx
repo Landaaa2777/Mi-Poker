@@ -131,16 +131,33 @@ function handWidth(count: number, card: number): number {
   return Math.max(1, count) * card - Math.max(0, count - 1) * card * OVERLAP + 4;
 }
 
-function Total({ hand }: { hand: HandFrame }) {
+/**
+ * El total de una mano: "17", "17 blando", "Blackjack" o "Se pasa (23)". Las
+ * mías, algo más grandes. `single`: el asiento tiene una sola mano (tras
+ * dividir, As y figura cuenta 21, no blackjack).
+ */
+function Total({ hand, mine, single }: { hand: HandFrame; mine: boolean; single: boolean }) {
   if (hand.total === null) return null;
-  const bust = hand.total > 21;
+  const natural = single && hand.cards.length === 2;
+  const style =
+    hand.total > 21
+      ? "bg-rose-800 text-rose-50"
+      : natural && hand.total === 21
+        ? "bg-gradient-to-b from-amber-200 to-amber-500 text-stone-900"
+        : "bg-black/70 text-amber-100";
   return (
     <span
-      className={`rounded-full px-2 py-0.5 text-xs font-black tabular-nums shadow ${bust ? "bg-rose-800 text-rose-50" : "bg-black/70 text-amber-100"}`}
+      data-zone={mine ? "my-total" : undefined}
+      className={`whitespace-nowrap rounded-full px-2 py-0.5 font-black tabular-nums shadow ${mine ? "text-sm" : "text-xs"} ${style}`}
     >
-      {bust ? `Se pasa (${hand.total})` : totalLabel(hand.total, hand.soft)}
+      {totalLabel(hand.total, hand.soft, natural)}
     </span>
   );
+}
+
+/** Lo que se lee encima de una mano: su total mientras se juega y, al cobrar, el resultado. */
+function HandLabel({ hand, mine, single }: { hand: HandFrame; mine: boolean; single: boolean }) {
+  return hand.result ? <Result hand={hand} /> : <Total hand={hand} mine={mine} single={single} />;
 }
 
 function Result({ hand }: { hand: HandFrame }) {
@@ -166,6 +183,7 @@ interface HandProps {
   scale: number;
   mine: boolean;
   active: boolean; // le toca decidir a esta mano
+  single?: boolean; // el asiento tiene una sola mano (no ha dividido)
 }
 
 interface HandViewProps extends HandProps {
@@ -175,7 +193,7 @@ interface HandViewProps extends HandProps {
 }
 
 /** Las cartas de una mano, solapadas. */
-function HandCards({ hand, card, scale, mine, active, className = "", style }: HandProps & { className?: string; style?: CSSProperties }) {
+function HandCards({ hand, card, scale, mine, active, className = "", style }: Omit<HandProps, "single"> & { className?: string; style?: CSSProperties }) {
   return (
     <div
       className={`flex rounded-lg p-0.5 ${active ? "ring-2 ring-amber-300/80" : ""} ${className}`}
@@ -225,11 +243,13 @@ function HandBet({ hand, chips, seat, index, size }: { hand: HandFrame; chips: H
 }
 
 /** Una mano: su total (o su resultado), sus cartas abiertas y su apuesta. */
-function HandView({ chips, seat, index, ...props }: HandViewProps) {
+function HandView({ chips, seat, index, single = true, ...props }: HandViewProps) {
   const { hand } = props;
   return (
     <div className="flex flex-col items-center gap-1">
-      <div className="flex h-6 items-end">{hand.result ? <Result hand={hand} /> : <Total hand={hand} />}</div>
+      <div className="flex min-h-6 items-end">
+        <HandLabel hand={hand} mine={props.mine} single={single} />
+      </div>
       <HandCards {...props} />
       <HandBet hand={hand} chips={chips} seat={seat} index={index} size={props.mine ? CHIP.mine : CHIP.bot} />
     </div>
@@ -281,6 +301,7 @@ function SeatView({ seat, chips, size, scale, acting, thinking, withHands }: Sea
               scale={scale}
               mine={seat.isHuman}
               active={myTurn && acting?.hand === index && seat.hands.length > 1}
+              single={seat.hands.length === 1}
             />
           ))}
         </div>
@@ -367,17 +388,20 @@ function ShoeNotes({ shoe }: { shoe: Props["shoe"] }) {
   );
 }
 
+/** El total del crupier con lo que se ve: con la carta tapada, "10 + ?" (nunca se cuenta la tapada). */
 function DealerTotal({ frame, hidden }: { frame: Frame; hidden: boolean }) {
-  if (frame.dealer.total === null) return null;
+  const { total, soft, cards } = frame.dealer;
+  if (total === null) return null;
+  const natural = !hidden && cards.length === 2 && total === 21;
+  const style =
+    total > 21
+      ? "bg-rose-800 text-rose-50"
+      : natural
+        ? "bg-gradient-to-b from-amber-200 to-amber-500 text-stone-900"
+        : "bg-black/70 text-amber-100";
   return (
-    <span
-      className={`rounded-full px-2.5 py-0.5 text-sm font-black tabular-nums shadow ${frame.dealer.total > 21 ? "bg-rose-800 text-rose-50" : "bg-black/70 text-amber-100"}`}
-    >
-      {frame.dealer.total > 21
-        ? `Se pasa (${frame.dealer.total})`
-        : hidden
-          ? `${frame.dealer.total} + ?`
-          : totalLabel(frame.dealer.total, frame.dealer.soft)}
+    <span data-zone="dealer-total" className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-black tabular-nums shadow ${style}`}>
+      {hidden ? `${total} + ?` : totalLabel(total, soft, cards.length === 2)}
     </span>
   );
 }
@@ -613,8 +637,9 @@ export function BlackjackTable({ frame, rules, shoe, settled }: Props) {
           {seatHands.map(({ seat, bottom, hands, top }) =>
             hands.map(({ hand, handIndex, x }) => (
               <Fragment key={`${seat.seat}-${handIndex}`}>
-                <span className={CENTERED} style={place.overTable({ x, y: top - 14 })}>
-                  {hand.result ? <Result hand={hand} /> : <Total hand={hand} />}
+                {/* Colgado de su borde de abajo, justo encima de las cartas: si crece, crece hacia arriba. */}
+                <span className={`${BOTTOM_CENTERED} flex justify-center`} style={place.overTable({ x, y: top - 4 })}>
+                  <HandLabel hand={hand} mine={seat.isHuman} single={seat.hands.length === 1} />
                 </span>
                 <span className={CENTERED} style={place.overTable({ x, y: bottom + BET_ROOM / 2 }, "full")}>
                   <HandBet

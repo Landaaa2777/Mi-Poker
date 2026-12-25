@@ -23,9 +23,16 @@ export const DONE_LABEL: Record<string, string> = {
   insurance: "Seguro",
 };
 
-/** "17", o "7/17" si es blando (el As puede contar 1 u 11). */
-export function totalLabel(total: number, soft: boolean): string {
-  return soft && total < 21 ? `${total - 10}/${total}` : String(total);
+/**
+ * El total de una mano, como se enseña en la mesa: "17", "17 blando" (un As
+ * cuenta 11 y puede volver a contar 1), "Blackjack" (21 con las dos primeras
+ * cartas, `natural`) o "Se pasa (23)". Igual para mis manos, las de los demás
+ * y la del crupier.
+ */
+export function totalLabel(total: number, soft: boolean, natural = false): string {
+  if (natural && total === 21) return "Blackjack";
+  if (total > 21) return `Se pasa (${total})`;
+  return soft && total < 21 ? `${total} blando` : String(total);
 }
 
 /** Lo que gana (o pierde) una mano ya pagada, en positivo o negativo. */
@@ -106,7 +113,8 @@ export function describeEvent(index: number, frame: Frame, me: number): string |
       const cards = [...before, event]
         .filter((seen) => (seen.kind === "dealer_card" || seen.kind === "reveal") && seen.card)
         .map((seen) => seen.card!);
-      return `El crupier destapa ${card}: ${handTotal(cards).total}`;
+      const { total, soft } = handTotal(cards);
+      return `El crupier destapa ${card}: ${totalLabel(total, soft, cards.length === 2)}`;
     }
     case "settle": {
       const hand = seat?.hands[event.hand ?? 0];

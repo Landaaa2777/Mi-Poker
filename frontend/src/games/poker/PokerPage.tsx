@@ -13,9 +13,11 @@ import { HandLog } from "./components/HandLog";
 import { ResultPanel } from "./components/ResultPanel";
 import { StartScreen } from "./components/StartScreen";
 import { Table } from "./components/Table";
+import { TableTools } from "./components/TableTools";
 import { tableEffects } from "./effects";
 import { streetName } from "./format";
 import type { ClientMessage, GameState, Options } from "./types";
+import { useLastHand } from "./useLastHand";
 import { usePlayback } from "./usePlayback";
 
 /** La mesa de poker, con su pantalla de inicio y su panel de acciones. */
@@ -57,6 +59,8 @@ export default function PokerPage() {
 
   const settled = !busy;
   const myTurn = settled && server?.legal_actions != null;
+  // La última mano terminada, para el botón "Ver la última mano".
+  const lastHand = useLastHand(server, settled);
   const handOver = settled && server !== null && !server.hand_in_progress;
   const actor = frame?.seats.find((seat) => seat.seat === frame.actingSeat);
   // Lo que llevo apostado en la mano en curso: se pierde si la dejo a medias.
@@ -158,7 +162,7 @@ export default function PokerPage() {
                 </p>
               )}
             </section>
-            <HandLog frame={frame} />
+            <HandLog frame={frame} tools={<TableTools frame={frame} lastHand={lastHand} myTurn={myTurn} />} />
           </div>
         </>
       )}

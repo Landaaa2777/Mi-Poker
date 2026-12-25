@@ -27,6 +27,7 @@ from core.session import SessionError
 from games.blackjack.bots import BlackjackBot, create_bot
 from games.blackjack.engine import Action, BlackjackGame, IllegalActionError, Phase, Rules, table_view
 
+from .hints import advice
 from .protocol import Bet, Insurance, PlayerAction
 from .stats import round_record
 
@@ -89,7 +90,8 @@ class BlackjackRoom(RoomTable):
         """Lo que ve una persona: la carta del crupier tapada hasta que se destapa."""
         game = self.game
         seat = self.seat_of.get(user_id)
-        state = table_view(game, seat).to_dict()
+        view = table_view(game, seat)
+        state = view.to_dict()
         for entry in state["seats"]:
             number = entry["seat"]
             bot = self.bots.get(number)
@@ -109,6 +111,8 @@ class BlackjackRoom(RoomTable):
             game_over=self.finished,
             balance=person.account.balance() if person and person.account else None,
             timer=self.timer.describe(),
+            # La jugada de la estrategia básica cuando le toca decidir (solo en su vista).
+            advice=advice(view),
         )
         return state
 

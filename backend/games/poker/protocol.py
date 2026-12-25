@@ -15,6 +15,11 @@ El servidor responde:
 `user` es la cuenta con la que se ha conectado ({"username", "balance"}), o
 null si juega como invitado. Con cuenta, cada estado lleva además "balance":
 sus fichas en ese momento, contando las de la mesa; para un invitado es null.
+
+Cada estado lleva también "my_hand": qué mano forma quien mira con sus dos
+cartas y las comunitarias, una entrada por cada calle ya vista
+([{"board": 3, "category": 2, "name": "Pareja de ases"}, ...]; ver `hints.py`).
+Solo va en la vista de ese jugador, nunca en la de los demás.
 Las cuentas van por HTTP: ver `accounts_api.py`.
 """
 

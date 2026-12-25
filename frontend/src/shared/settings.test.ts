@@ -24,7 +24,15 @@ describe("parseSettings", () => {
   });
 
   it("lee lo guardado", () => {
-    const saved = { animations: false, view: "3d", musicVolume: 0.1, effectsVolume: 1, muted: true, sortHand: false };
+    const saved = {
+      animations: false,
+      view: "3d",
+      musicVolume: 0.1,
+      effectsVolume: 1,
+      muted: true,
+      sortHand: false,
+      blackjackHint: true,
+    };
     expect(parseSettings(JSON.stringify(saved))).toEqual(saved);
     expect(parseSettings('{"animations":true}').animations).toBe(true);
     expect(parseSettings('{"musicVolume":0}').musicVolume).toBe(0);
@@ -35,6 +43,13 @@ describe("parseSettings", () => {
     expect(DEFAULT_SETTINGS.sortHand).toBe(true);
     expect(parseSettings('{"sortHand":false}').sortHand).toBe(false);
     expect(parseSettings('{"sortHand":"no"}').sortHand).toBe(true);
+  });
+
+  it("la pista de estrategia del blackjack viene apagada hasta que se pide", () => {
+    expect(DEFAULT_SETTINGS.blackjackHint).toBe(false);
+    expect(parseSettings('{"blackjackHint":true}').blackjackHint).toBe(true);
+    expect(parseSettings('{"blackjackHint":"sí"}').blackjackHint).toBe(false);
+    expect(parseSettings('{"sortHand":false}').blackjackHint).toBe(false);
   });
 
   it("solo acepta las vistas 2d y 3d; lo demás cuenta como no elegido", () => {

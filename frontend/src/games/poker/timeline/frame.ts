@@ -2,7 +2,7 @@
 // El último frame de cada tanda sale tal cual del estado del servidor.
 
 import { actionLabel, isOpeningBet } from "../format";
-import type { GameState, HandEvent, Seat, SeatStatus } from "../types";
+import type { GameState, HandEvent, HandName, Seat, SeatStatus } from "../types";
 
 export interface SeatFrame {
   seat: number;
@@ -34,6 +34,7 @@ export interface Frame {
   actingSeat: number | null; // jugador resaltado
   seats: SeatFrame[];
   events: HandEvent[]; // registro visible hasta este momento
+  myHand: HandName | null; // qué mano llevo con lo que se ve; null sin cartas o retirado
 }
 
 /** ¿Recibió cartas en esta mano? Un eliminado en la mano sigue contando. */
@@ -63,11 +64,27 @@ function seatCards(seat: Seat): (string | null)[] {
   return seat.hole_cards ?? [null, null];
 }
 
+/**
+ * Qué mano llevo en este momento de la reproducción, de las que manda el
+ * servidor (una por calle ya vista): la de las comunitarias que ya están
+ * dibujadas, nunca una que todavía no ha aparecido. Sin mis dos cartas a la
+ * vista, o retirado, no llevo nada.
+ */
+export function handNameAt(frame: Pick<Frame, "board" | "seats">, state: GameState): HandName | null {
+  const me = frame.seats.find((seat) => seat.isHuman);
+  if (!me || me.status === "folded" || me.cards.length < 2 || me.cards.includes(null)) return null;
+  let shown: HandName | null = null;
+  for (const name of state.my_hand ?? []) {
+    if (name.board <= frame.board.length && (shown === null || name.board >= shown.board)) shown = name;
+  }
+  return shown;
+}
+
 /** La mesa exactamente como la describe el servidor. */
 export function frameFromState(state: GameState): Frame {
   const actions = roundActions(state);
   const result = state.result;
-  return {
+  const frame: Omit<Frame, "myHand"> = {
     handNumber: state.hand_number,
     phase: state.phase ?? "preflop",
     buttonSeat: state.button_seat,
@@ -97,6 +114,7 @@ export function frameFromState(state: GameState): Frame {
     })),
     events: state.events,
   };
+  return { ...frame, myHand: handNameAt(frame, state) };
 }
 
 /** La mesa justo antes de empezar la mano: sin cartas, sin apuestas y sin ciegas. */
@@ -131,5 +149,6 @@ export function newHandFrame(state: GameState): Frame {
       handName: null,
     })),
     events: [],
+    myHand: null,
   };
 }

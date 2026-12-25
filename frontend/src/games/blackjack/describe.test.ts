@@ -4,10 +4,19 @@ import { sessions } from "./fixtures/sessions";
 import { frameAt } from "./timeline";
 
 describe("totalLabel", () => {
-  it("enseña los dos valores de una mano blanda", () => {
-    expect(totalLabel(17, true)).toBe("7/17");
+  it("dice \"blando\" cuando un As cuenta 11", () => {
+    expect(totalLabel(17, true)).toBe("17 blando");
+    expect(totalLabel(13, true)).toBe("13 blando");
     expect(totalLabel(17, false)).toBe("17");
-    expect(totalLabel(21, true)).toBe("21");
+    expect(totalLabel(21, true)).toBe("21"); // 21 de tres cartas o más: ya no hay nada que pedir
+  });
+
+  it("nombra el blackjack y las manos que se pasan", () => {
+    expect(totalLabel(21, true, true)).toBe("Blackjack");
+    expect(totalLabel(21, true, false)).toBe("21"); // tras dividir, As y figura no es blackjack
+    expect(totalLabel(20, false, true)).toBe("20");
+    expect(totalLabel(23, false)).toBe("Se pasa (23)");
+    expect(totalLabel(22, false, true)).toBe("Se pasa (22)");
   });
 });
 

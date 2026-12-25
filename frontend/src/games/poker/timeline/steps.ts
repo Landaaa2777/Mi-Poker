@@ -8,7 +8,7 @@
 
 import { actionLabel, isOpeningBet } from "../format";
 import type { GameState, HandEvent } from "../types";
-import { frameFromState, newHandFrame, wasDealtIn, type Frame, type SeatFrame } from "./frame";
+import { frameFromState, handNameAt, newHandFrame, wasDealtIn, type Frame, type SeatFrame } from "./frame";
 
 export type Step =
   | { kind: "new_hand"; frame: Frame } // mesa limpia para la mano nueva
@@ -214,5 +214,6 @@ export function buildSteps(previous: GameState | null, next: GameState): Step[] 
   if (dealPending) steps.push(...dealSteps(frame, next));
 
   steps.push({ kind: "settle", frame: frameFromState(next) });
-  return steps;
+  // Qué mano llevo en cada paso: la de las comunitarias que ya se ven en ese paso.
+  return steps.map((step) => ({ ...step, frame: { ...step.frame, myHand: handNameAt(step.frame, next) } }));
 }

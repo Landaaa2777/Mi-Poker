@@ -16,6 +16,7 @@ from core.session import Listener, SessionError, TableAccount
 from games.blackjack.bots import BlackjackBot, create_bot
 from games.blackjack.engine import BlackjackGame, IllegalActionError, Phase, Rules, table_view
 
+from .hints import advice
 from .protocol import (
     CLIENT_MESSAGE,
     Bet,
@@ -180,7 +181,8 @@ class BlackjackSession:
         game = self.game
         if game is None or self.config is None:
             return None
-        state = table_view(game, self.human_seat).to_dict()
+        view = table_view(game, self.human_seat)
+        state = view.to_dict()
         for seat in state["seats"]:
             bot = self.bots.get(seat["seat"])
             seat["is_human"] = bot is None
@@ -191,6 +193,8 @@ class BlackjackSession:
             round_in_progress=game.round_in_progress,
             human_out=self.human_out,
             balance=self.account.balance() if self.account else None,
+            # La jugada de la estrategia básica cuando me toca decidir (solo en mi vista).
+            advice=advice(view),
         )
         return state
 

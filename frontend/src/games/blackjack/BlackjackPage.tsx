@@ -11,7 +11,7 @@ import { useConnection } from "../../shared/useConnection";
 import { useDocumentTitle } from "../../shared/useDocumentTitle";
 import { useLeaveGuard } from "../../shared/useLeaveGuard";
 import { BlackjackTable } from "./components/BlackjackTable";
-import { ActionControls, BetControls, InsurancePrompt, RoundSummary } from "./components/Controls";
+import { ActionControls, BetControls, InsurancePrompt, RoundSummary, StrategyHint } from "./components/Controls";
 import { EventLog } from "../../shared/components/EventLog";
 import { logLines } from "./describe";
 import { StartScreen } from "./components/StartScreen";
@@ -21,7 +21,7 @@ import type { ClientMessage, GameState, Options } from "./types";
 
 /** La mesa de blackjack, con su pantalla de inicio y su panel de jugadas. */
 export default function BlackjackPage() {
-  const { animations } = usePlatformSettings();
+  const { animations, settings, update } = usePlatformSettings();
   const account = useAccount();
   useDocumentTitle("Blackjack · mi-poker");
 
@@ -68,6 +68,12 @@ export default function BlackjackPage() {
     ? (me?.hands.reduce((sum, hand) => sum + (hand.result === null ? hand.bet : 0), 0) ?? 0) + (me?.insurance ?? 0)
     : 0;
   const acting = frame?.acting ? frame.seats[frame.acting.seat] : null;
+  // La pista de estrategia (si la he activado): lo que recomienda el servidor ahora.
+  const hint = settings.blackjackHint;
+  const advice = server?.advice ?? null;
+  const hintBar = (myTurn || insurance) && (
+    <StrategyHint advice={advice} on={hint} onToggle={(on) => update({ blackjackHint: on })} />
+  );
   const leaveGuard = useLeaveGuard(server !== null && !server.human_out);
 
   useEffect(preloadFaces, []);
@@ -139,11 +145,13 @@ export default function BlackjackPage() {
           <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
             <section className="panel flex min-h-48 flex-col justify-center gap-3 p-3 lg:order-2" aria-live="polite">
               {server.phase === "complete" && settled && <RoundSummary state={server} />}
+              {hintBar}
               {insurance && (
                 <InsurancePrompt
                   cost={(me?.hands[0]?.bet ?? 0) / 2}
                   disabled={waiting}
                   onDecide={(take) => send({ type: "insurance", take })}
+                  advised={hint && advice === "no_insurance"}
                 />
               )}
               {myTurn && (
@@ -151,6 +159,7 @@ export default function BlackjackPage() {
                   legal={server.legal_actions!}
                   disabled={waiting}
                   onAction={(action) => send({ type: "action", action })}
+                  recommended={hint && advice !== "no_insurance" ? advice : null}
                 />
               )}
               {canBet && (

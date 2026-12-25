@@ -10,7 +10,7 @@ import type { RoomViewProps } from "../../shared/room";
 import { usePlatformSettings } from "../../shared/SettingsContext";
 import { usePlayback } from "../../shared/timeline/usePlayback";
 import { BlackjackTable } from "./components/BlackjackTable";
-import { ActionControls, BetControls, InsurancePrompt, RoundSummary } from "./components/Controls";
+import { ActionControls, BetControls, InsurancePrompt, RoundSummary, StrategyHint } from "./components/Controls";
 import { logLines } from "./describe";
 import { tableEffects } from "./effects";
 import { BLACKJACK_TIMELINE } from "./timeline";
@@ -22,7 +22,7 @@ import type { GameState } from "./types";
  * tienen su cuenta atrás.
  */
 export default function BlackjackRoom({ play }: RoomViewProps) {
-  const { animations } = usePlatformSettings();
+  const { animations, settings, update } = usePlatformSettings();
   const { setTableBalance } = useAccount();
   // Mi asiento, para los sonidos (el de ganar solo suena con lo mío).
   const myself = useRef(0);
@@ -69,6 +69,12 @@ export default function BlackjackRoom({ play }: RoomViewProps) {
 
   const me = server.seats[server.human_seat];
   const acting = frame.acting ? frame.seats[frame.acting.seat] : null;
+  // La pista de estrategia (si la he activado): lo que recomienda el servidor ahora.
+  const hint = settings.blackjackHint;
+  const advice = server.advice ?? null;
+  const hintBar = (myTurn || insurance) && (
+    <StrategyHint advice={advice} on={hint} onToggle={(on) => update({ blackjackHint: on })} />
+  );
   const timer = server.timer ?? null;
   // Quién más falta por apostar para que empiece la ronda.
   const missing = server.seats
@@ -103,21 +109,25 @@ export default function BlackjackRoom({ play }: RoomViewProps) {
           {insurance && (
             <>
               <TurnClock timer={timer} label="Decide el seguro" />
+              {hintBar}
               <InsurancePrompt
                 cost={(me?.hands[0]?.bet ?? 0) / 2}
                 disabled={waiting}
                 onDecide={(take) => send({ type: "insurance", take })}
+                advised={hint && advice === "no_insurance"}
               />
             </>
           )}
           {myTurn && (
             <>
               <TurnClock timer={timer} label="Te toca" />
+              {hintBar}
               <div className="w-full">
                 <ActionControls
                   legal={server.legal_actions!}
                   disabled={waiting}
                   onAction={(action) => send({ type: "action", action })}
+                  recommended={hint && advice !== "no_insurance" ? advice : null}
                 />
               </div>
             </>

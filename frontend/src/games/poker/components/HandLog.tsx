@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { describeEvent, isOpeningBet } from "../format";
 import type { Frame } from "../timeline/frame";
 
@@ -8,8 +8,11 @@ const LINE_STYLE: Record<string, string> = {
   show: "text-stone-50",
 };
 
-/** Registro de la mano: solo lo que ya se ha visto en la mesa. */
-export function HandLog({ frame }: { frame: Frame }) {
+/**
+ * Registro de la mano: solo lo que ya se ha visto en la mesa. `tools` son
+ * botones pequeños para su cabecera ("Manos", "Ver la última mano").
+ */
+export function HandLog({ frame, tools }: { frame: Frame; tools?: ReactNode }) {
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -23,9 +26,12 @@ export function HandLog({ frame }: { frame: Frame }) {
 
   return (
     <section className="panel flex h-48 flex-col overflow-hidden lg:order-1">
-      <h2 className="self-start rounded-br-lg border-b border-r border-amber-400/30 bg-black/40 px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.18em]">
-        <span className="gold-text">Registro</span>
-      </h2>
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="shrink-0 rounded-br-lg border-b border-r border-amber-400/30 bg-black/40 px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.18em]">
+          <span className="gold-text">Registro</span>
+        </h2>
+        {tools && <div className="flex flex-wrap justify-end gap-1.5 px-2 pt-1.5">{tools}</div>}
+      </div>
       <ol
         ref={list}
         data-zone="log"

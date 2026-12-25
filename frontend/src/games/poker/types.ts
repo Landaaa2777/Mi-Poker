@@ -54,6 +54,13 @@ export interface HandResult {
   hand_names: Record<string, string>;
 }
 
+/** Qué mano llevo con mis cartas y las comunitarias que había (`board` de ellas). */
+export interface HandName {
+  board: number; // comunitarias con las que se forma: 0 (antes del flop), 3, 4 o 5
+  category: number; // de 1 (carta alta) a 10 (escalera real), como en el evaluador
+  name: string; // "Pareja de ases", "Color al rey"…
+}
+
 export interface TableConfig {
   bots: number;
   difficulty: string;
@@ -86,6 +93,7 @@ export interface GameState {
   game_over: boolean;
   winner_seat: number | null;
   balance: number | null; // fichas de mi cuenta, contando las de la mesa; null si soy invitado
+  my_hand?: HandName[]; // qué mano llevo en cada calle ya vista (solo la mía)
   // Solo en las salas:
   human_seat?: number; // mi asiento
   timer?: TurnTimer | null; // la cuenta atrás de la decisión en curso

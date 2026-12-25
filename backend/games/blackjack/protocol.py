@@ -10,6 +10,11 @@ El cliente envía intenciones:
 El servidor responde como en todos los juegos: "hello" al conectar, "state"
 tras cada cambio y "error" si una intención no se puede cumplir. La carta
 tapada del crupier no viaja hasta que se destapa, y el zapato nunca.
+
+Cuando a quien mira le toca decidir, su estado lleva "advice": la jugada de la
+estrategia básica ("hit", "stand", "double", "split", "surrender", o
+"no_insurance" ante el seguro; ver `hints.py`). Si no le toca, null. Va solo
+en su vista; el navegador la enseña si el jugador ha activado la pista.
 """
 
 from __future__ import annotations

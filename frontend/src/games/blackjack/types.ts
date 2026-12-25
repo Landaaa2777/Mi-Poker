@@ -7,6 +7,8 @@ export type Phase = "betting" | "insurance" | "playing" | "complete";
 export type ActionName = "hit" | "stand" | "double" | "split" | "surrender";
 export type HandStatus = "playing" | "stood" | "bust" | "blackjack" | "surrendered";
 export type HandResult = "win" | "blackjack" | "push" | "lose" | "surrender";
+/** La jugada de la estrategia básica que recomienda el servidor ("no_insurance": no asegurarse). */
+export type Advice = ActionName | "no_insurance";
 
 export interface Hand {
   cards: string[];
@@ -98,6 +100,7 @@ export interface GameState {
   round_in_progress: boolean;
   human_out: boolean;
   balance: number | null; // fichas de mi cuenta, contando las de la mesa; null si soy invitado
+  advice?: Advice | null; // lo recomendable cuando me toca decidir (solo en mi vista)
   // Solo en las salas:
   my_bet?: number | null; // lo que he apostado para la próxima ronda
   game_over?: boolean;
