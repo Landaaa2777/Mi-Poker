@@ -12,10 +12,14 @@ fallido: si se repiten, se frenan, para que no se puedan ir probando códigos.
 Por el WebSocket:
     servidor -> {"type": "sala", "sala": {...}}          lo que veo de la sala, en cada cambio
                 {"type": "state", "state": {...}}        lo que veo de la partida, en cada cambio
+                {"type": "reaction", "reaction": {"name": "Ana", "id": "aplauso"}}
                 {"type": "error", "message": "..."}
     cliente  -> {"type": "configure", "game": "poker", "options": {...}}   solo el anfitrión
                 {"type": "start"}                        empezar la partida (el anfitrión)
                 {"type": "leave"}                        salir de la sala (o abandonar la partida)
+                {"type": "rematch", "want": true}        aceptar la revancha (false: ya no)
+                {"type": "rematch_now"}                  empezar ya la revancha (el anfitrión)
+                {"type": "react", "id": "aplauso"}       una reacción de la lista cerrada
                 cualquier otro mensaje es una jugada: va a la partida, como en la
                 partida contra bots ({"type": "action", ...}, {"type": "bet", ...}…)
 """
@@ -36,7 +40,7 @@ from games.registry import find_game
 
 from .accounts_api import SESSION_COOKIE, same_origin
 from .connections import SIGNED_OUT, Connections
-from .salas import MakeRoom, Sala, SalaError, SalaNotFound, Salas, Viewer
+from .salas import REACTIONS, MakeRoom, Sala, SalaError, SalaNotFound, Salas, Viewer
 from .validation import MAX_MESSAGE, TOO_LONG, explain
 
 NEED_ACCOUNT = "Entra en tu cuenta para jugar con amigos"
@@ -64,8 +68,34 @@ class Leave(BaseModel):
     type: Literal["leave"]
 
 
-SALA_MESSAGE = TypeAdapter(Annotated[Configure | Start | Leave, Field(discriminator="type")])
-SALA_TYPES = {"configure", "start", "leave"}  # lo demás son jugadas de la partida
+class WantRematch(BaseModel):
+    """Acepto la revancha (`want` verdadero) o dejo de aceptarla."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    type: Literal["rematch"]
+    want: bool
+
+
+class RematchNow(BaseModel):
+    """El anfitrión empieza ya la revancha con quienes la han aceptado."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    type: Literal["rematch_now"]
+
+
+class React(BaseModel):
+    """Una reacción rápida: solo un id de la lista cerrada, nunca texto libre."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    type: Literal["react"]
+    id: Literal[REACTIONS]  # type: ignore[valid-type]
+
+
+SALA_MESSAGE = TypeAdapter(
+    Annotated[Configure | Start | Leave | WantRematch | RematchNow | React, Field(discriminator="type")]
+)
+# Lo demás son jugadas de la partida.
+SALA_TYPES = {"configure", "start", "leave", "rematch", "rematch_now", "react"}
 
 
 def message_type(text: str) -> str | None:
@@ -86,6 +116,7 @@ def sala_routes(
     store: AccountStore, salas: Salas, connections: Connections, make_room: MakeRoom
 ) -> APIRouter:
     router = APIRouter()
+    salas.make_room = make_room  # para que la revancha pueda empezar sola
     # Códigos que no existen: tras 10 en un minuto desde la misma dirección, a esperar.
     throttle = Throttle(max_failures=10, window=60.0)
 
@@ -192,7 +223,8 @@ def sala_routes(
 
         async def push_state() -> None:
             session = sala.session
-            if session is None:
+            # Quien no se sienta en la partida (no aceptó la revancha) no tiene mesa que ver.
+            if session is None or user.id not in sala.seated:
                 return
             try:
                 await send({"type": "state", "state": session.state(user.id)})
@@ -205,7 +237,13 @@ def sala_routes(
             except RuntimeError:
                 pass  # ya estaba cerrada
 
-        viewer = Viewer(user.id, push, push_state, close)
+        async def notify(message: dict[str, Any]) -> None:
+            try:
+                await send(message)
+            except (WebSocketDisconnect, RuntimeError):
+                pass
+
+        viewer = Viewer(user.id, push, push_state, close, notify)
         salas.connect(sala, viewer)
         await sala.broadcast()  # todos ven que ha llegado (o que ha vuelto)
         await push_state()  # y quien vuelve a una partida empezada, ve su mesa
@@ -231,6 +269,16 @@ def sala_routes(
                     if isinstance(message, Start):
                         await salas.start(sala, user.id, make_room)
                         continue
+                    if isinstance(message, WantRematch):
+                        await salas.want_rematch(sala, user.id, message.want)
+                        continue
+                    if isinstance(message, RematchNow):
+                        await salas.rematch_now(sala, user.id)
+                        continue
+                    if isinstance(message, React):
+                        # Las que llegan demasiado seguidas se ignoran, sin contestar.
+                        await salas.react(sala, user.id, message.id)
+                        continue
                     game = find_game(message.game) if message.game else sala.game
                     if game is None:
                         raise SalaError("Ese juego no existe")
@@ -247,6 +295,8 @@ def sala_routes(
             connections.discard(token, websocket)
             if user.id in sala.members:
                 # Desconectarse no es salir: los demás ven que no está, y su sitio sigue ahí.
-                await sala.broadcast()
+                # Si era el único que faltaba por aceptar la revancha, empieza sin él.
+                if not await salas.check_rematch(sala):
+                    await sala.broadcast()
 
     return router

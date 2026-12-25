@@ -41,6 +41,7 @@ export default function PokerRoom({ play }: RoomViewProps) {
   useEffect(() => () => setTableBalance(undefined), [setTableBalance]);
 
   const settled = !busy;
+  useEffect(() => play.settle?.(settled), [play.settle, settled]); // la sala espera a que se vea el final
   const myTurn = settled && server?.legal_actions != null;
   // La última mano terminada, para el botón "Ver la última mano".
   const lastHand = useLastHand(server, settled);

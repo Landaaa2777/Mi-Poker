@@ -50,6 +50,10 @@ class RoomContext:
     simulations: int | None = None  # solo poker: cuántas simulaciones hacen sus bots
     turn_seconds: float = TURN_SECONDS
     pause_seconds: float = PAUSE_SECONDS
+    # En una revancha, los nombres de los bots de la partida anterior, en su
+    # orden de asiento: cada juego los repite si puede (los mismos bots en los
+    # mismos asientos). Vacío = bots nuevos, al azar.
+    bot_names: tuple[str, ...] = ()
 
 
 class RoomSession(Protocol):
@@ -130,6 +134,9 @@ class RoomTable:
         self.person_at: dict[int, Person] = dict(enumerate(context.people))
         self.seat_of: dict[int, int] = {person.user_id: seat for seat, person in self.person_at.items()}
         self.gone: set[int] = set()  # asientos de personas que se han ido
+        # Nombres de los bots, en orden de asiento. Cada juego lo rellena al
+        # sentarlos; la sala lo guarda para que la revancha repita los mismos.
+        self.bot_names: tuple[str, ...] = ()
         self.listener: Listener | None = None
         self.finished = False
         self.timer = TurnTimer(context.turn_seconds)

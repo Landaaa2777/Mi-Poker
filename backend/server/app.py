@@ -33,7 +33,7 @@ from .accounts_api import SESSION_COOKIE, account_routes, public_user, same_orig
 from .connections import Connections
 from .games_api import game_routes
 from .partidas import Partidas, owner_key
-from .salas import Sala, SalaError, Salas
+from .salas import Sala, SalaError, Salas, Seating
 from .salas_api import sala_routes
 from .validation import MAX_MESSAGE, TOO_LONG, explain
 
@@ -136,8 +136,20 @@ def create_app(
     app.state.partidas = partidas
     accounts = AccountStore(database, password_cost)
     app.state.accounts = accounts
+
+    def free_chips(user: User) -> int:
+        """Fichas que una cuenta puede llevar a la mesa de una sala.
+
+        Al sentarse en la sala, solo cuentan como "en otra mesa" las de sus
+        partidas contra bots (la de la sala, si la hay, ya ha terminado).
+        """
+        owner = owner_key(user, None)
+        assert owner is not None
+        account = AccountAtTable(accounts, user, lambda: partidas.chips_elsewhere(owner, ""))
+        return account.balance() - account.chips_elsewhere()
+
     # Salas con amigos, también en memoria.
-    salas = Salas()
+    salas = Salas(free_chips=free_chips)
     app.state.salas = salas
     # Conexiones abiertas de cada sesión iniciada, para cortarlas al cerrarla.
     connections = Connections()
@@ -165,16 +177,16 @@ def create_app(
 
     app.include_router(account_routes(accounts, Throttle(), connections.close_session))
     app.include_router(game_routes(accounts, partidas, make_session, require_account))
-    def make_room(sala: Sala) -> RoomSession:
-        """La partida de una sala, con todas sus personas sentadas.
+    def make_room(sala: Sala, seating: Seating) -> RoomSession:
+        """La partida de una sala, con quienes se sientan (todos, o los de la revancha).
 
         En los juegos con fichas, cada persona lleva a la mesa las fichas
         iniciales desde su saldo: si a alguien no le llegan, no se empieza.
         """
         assert sala.game.create_room is not None
-        stake = getattr(sala.options, "starting_stack", 0)  # los juegos con fichas lo tienen
+        stake = getattr(seating.options, "starting_stack", 0)  # los juegos con fichas lo tienen
         people = []
-        for member in sala.members.values():
+        for member in seating.people:
             user = member.user
             owner = owner_key(user, None)
             assert owner is not None
@@ -192,11 +204,12 @@ def create_app(
             people.append(Person(user.id, user.username, account))
         context = RoomContext(
             people=tuple(people),
-            options=sala.options,
+            options=seating.options,
             bot_delay=bot_delay,
             simulations=simulations,
             turn_seconds=turn_seconds,
             pause_seconds=pause_seconds,
+            bot_names=seating.bot_names,
         )
         return sala.game.create_room(context)
 

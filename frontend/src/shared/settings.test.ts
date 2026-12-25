@@ -32,6 +32,7 @@ describe("parseSettings", () => {
       muted: true,
       sortHand: false,
       blackjackHint: true,
+      reactions: false,
     };
     expect(parseSettings(JSON.stringify(saved))).toEqual(saved);
     expect(parseSettings('{"animations":true}').animations).toBe(true);
@@ -50,6 +51,13 @@ describe("parseSettings", () => {
     expect(parseSettings('{"blackjackHint":true}').blackjackHint).toBe(true);
     expect(parseSettings('{"blackjackHint":"sí"}').blackjackHint).toBe(false);
     expect(parseSettings('{"sortHand":false}').blackjackHint).toBe(false);
+  });
+
+  it("las reacciones de las salas se ven salvo que se hayan ocultado", () => {
+    expect(DEFAULT_SETTINGS.reactions).toBe(true);
+    expect(parseSettings('{"reactions":false}').reactions).toBe(false);
+    expect(parseSettings('{"reactions":"no"}').reactions).toBe(true);
+    expect(parseSettings('{"reactions":0}').reactions).toBe(true);
   });
 
   it("solo acepta las vistas 2d y 3d; lo demás cuenta como no elegido", () => {

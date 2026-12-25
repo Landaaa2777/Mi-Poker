@@ -40,7 +40,9 @@ class BlackjackRoom(RoomTable):
         super().__init__(context)
         options = self.options
         people = [person.name for person in context.people]
-        names = [*people, *pick_names(options.bots, taken=people)]
+        # En una revancha se repiten los bots de la partida anterior.
+        names = [*people, *pick_names(options.bots, taken=people, prefer=context.bot_names)]
+        self.bot_names = tuple(names[len(people):])
         rules = Rules(
             min_bet=options.min_bet,
             max_bet=options.max_bet,

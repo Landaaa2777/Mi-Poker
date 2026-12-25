@@ -501,6 +501,64 @@ input[type="range"] {
   }
 }
 
+/* Salas: bocadillo de una reacción rápida, sobre el avatar de quien la manda
+   (ver salas/components/ReactionLayer.tsx). Con las animaciones activadas
+   salta con un rebote, se queda quieto y se va subiendo un poco; sin ellas
+   aparece y desaparece sin moverse. Solo se animan transform y opacity. */
+.reaction-bubble {
+  position: relative;
+  padding: 0.35rem 0.6rem;
+  border-radius: 1rem;
+  background: var(--color-bubble);
+  border: 1.5px solid var(--color-bubble-edge);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.55);
+}
+.reaction-bubble::after {
+  /* El pico, que apunta al avatar: un cuadrado girado asomando por abajo. */
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--spacing-bubble-tail) / -2 - 1px);
+  width: var(--spacing-bubble-tail);
+  height: var(--spacing-bubble-tail);
+  background: var(--color-bubble);
+  border-right: 1.5px solid var(--color-bubble-edge);
+  border-bottom: 1.5px solid var(--color-bubble-edge);
+  transform: translateX(-50%) rotate(45deg);
+}
+.reaction-bubble.below::after {
+  bottom: auto;
+  top: calc(var(--spacing-bubble-tail) / -2 - 1px);
+  transform: translateX(-50%) rotate(225deg);
+}
+[data-motion="on"] .reaction-bubble {
+  animation: reaction-bubble 2500ms linear both;
+  transform-origin: 50% 100%;
+}
+[data-motion="on"] .reaction-bubble.below {
+  transform-origin: 50% 0%;
+}
+@keyframes reaction-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.55);
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  86% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+}
+
 /* --- Mesa en 3D (etapa 6) ---
    El tapete se inclina en perspectiva (ver shared/stage). Todo lo que va
    tumbado en él conserva la profundidad (preserve-3d) para que las cartas

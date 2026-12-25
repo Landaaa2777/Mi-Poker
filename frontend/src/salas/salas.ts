@@ -30,6 +30,25 @@ export interface SalaView {
   fields: GameOption[]; // con ellas el anfitrión pinta el panel de opciones
   can_start: boolean;
   game_over: boolean; // ya se jugó una partida: su mesa final sigue a la vista
+  seated: boolean; // me siento en la partida en curso (o me senté en la última): tengo mesa que ver
+  rematch: RematchView | null; // la revancha que se ofrece al terminar una partida
+}
+
+/** Una persona de la partida anterior, en la revancha. */
+export interface RematchPlayer {
+  name: string;
+  accepted: boolean;
+  connected: boolean;
+  short: boolean; // no le llegan las fichas
+}
+
+/** La revancha tal como la veo (ver backend/server/salas.py). */
+export interface RematchView {
+  players: RematchPlayer[]; // quienes jugaron la partida anterior, en sus asientos
+  eligible: boolean; // la jugué: puedo aceptarla
+  accepted: boolean; // la he aceptado
+  problem: string | null; // por qué no puedo aceptarla (no me llegan las fichas)
+  can_start_now: boolean; // soy el anfitrión y ya hay con quién empezarla
 }
 
 /** Lo justo para saber a qué sala ir. */

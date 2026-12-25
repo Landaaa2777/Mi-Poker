@@ -9,6 +9,9 @@ import { useDocumentTitle } from "../shared/useDocumentTitle";
 import { useLeaveGuard, type LeaveTexts } from "../shared/useLeaveGuard";
 import { FoundAnimation } from "./components/FoundAnimation";
 import { Lobby } from "./components/Lobby";
+import { ReactionLayer } from "./components/ReactionLayer";
+import { ReactionPicker } from "./components/ReactionPicker";
+import { RematchBar } from "./components/RematchBar";
 import { joinSala, normalizeCode, type SalaView } from "./salas";
 import { useSala } from "./useSala";
 
@@ -96,8 +99,13 @@ export default function SalaPage() {
 function SalaInside({ code }: { code: string }) {
   const room = useSala(code);
   const { sala, closed } = room;
+  const { settings } = usePlatformSettings();
+  const root = useRef<HTMLDivElement>(null); // donde se buscan las placas para las reacciones
   const [abandoning, setAbandoning] = useState(false);
+  const [tableSettled, setTableSettled] = useState(true); // la mesa ya enseña lo último que llegó
   const playing = sala?.status === "playing";
+  // Me siento en la partida en curso: quien no aceptó la revancha espera a la siguiente.
+  const seated = sala?.seated ?? false;
   // Cada partida nueva de la sala monta su mesa desde cero: solo se mira cuándo
   // empieza una partida, no cada cambio de la sala.
   const [games, setGames] = useState(0);
@@ -109,7 +117,7 @@ function SalaInside({ code }: { code: string }) {
       setShown(game);
     }
   }, [playing]);
-  const leaveGuard = useLeaveGuard(playing, AWAY);
+  const leaveGuard = useLeaveGuard(playing && seated, AWAY);
 
   if (closed) {
     return (
@@ -128,11 +136,13 @@ function SalaInside({ code }: { code: string }) {
   }
   if (!sala) return <p className="panel px-3 py-2 text-sm">Conectando con la sala…</p>;
 
-  // La mesa se ve durante la partida y, al terminar, hasta que se cambia de juego.
-  const Table = shown && shown === sala.game && (playing || sala.game_over) ? GAME_ROOMS[shown] : undefined;
+  // La mesa se ve durante la partida y, al terminar, hasta que se cambia de juego
+  // (solo para quien se sienta en ella).
+  const Table =
+    shown && shown === sala.game && seated && (playing || sala.game_over) ? GAME_ROOMS[shown] : undefined;
 
   return (
-    <>
+    <div ref={root} className="contents">
       <HeaderContent
         info={
           <span className="text-sm text-amber-100/60">
@@ -140,11 +150,14 @@ function SalaInside({ code }: { code: string }) {
           </span>
         }
         actions={
-          playing && (
-            <button className="btn-red h-9 whitespace-nowrap px-4 text-sm" onClick={() => setAbandoning(true)}>
-              Abandonar
-            </button>
-          )
+          <>
+            <ReactionPicker onReact={room.react} />
+            {playing && seated && (
+              <button className="btn-red h-9 whitespace-nowrap px-4 text-sm" onClick={() => setAbandoning(true)}>
+                Abandonar
+              </button>
+            )}
+          </>
         }
       />
       {!room.connected && <p className="panel px-3 py-2 text-sm">Reconectando con la sala…</p>}
@@ -153,12 +166,17 @@ function SalaInside({ code }: { code: string }) {
           {room.error}
         </p>
       )}
+      {/* La revancha, junto a la mesa final, cuando ya se ve cómo acabó la partida
+          (así no adelanta el final ni mueve la mesa mientras se anima). */}
+      {!playing && (tableSettled || !Table) && <RematchBar sala={sala} send={room.send} />}
       {Table && (
         <Suspense fallback={<p className="panel px-3 py-2 text-sm">Cargando la mesa…</p>}>
-          <Table key={games} play={room} />
+          <Table key={games} play={{ ...room, settle: setTableSettled }} />
         </Suspense>
       )}
+      {playing && !seated && <WaitingNext sala={sala} onLeave={() => room.send({ type: "leave" })} />}
       {playing ? <People sala={sala} /> : <Lobby sala={sala} send={room.send} onLeave={() => room.send({ type: "leave" })} />}
+      {settings.reactions && <ReactionLayer reactions={room.reactions} root={root} />}
       {abandoning && (
         <ConfirmDialog
           title="¿Abandonar la partida?"
@@ -173,7 +191,28 @@ function SalaInside({ code }: { code: string }) {
         />
       )}
       {leaveGuard}
-    </>
+    </div>
+  );
+}
+
+/** Quien no aceptó la revancha (o llegó tarde) espera aquí a la siguiente partida. */
+function WaitingNext({ sala, onLeave }: { sala: SalaView; onLeave: () => void }) {
+  return (
+    <section className="felt rim relative overflow-hidden rounded-[1.6rem] p-6 text-center">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_50%,rgb(0_0_0/0.35))]" />
+      <div className="relative flex flex-col items-center gap-3">
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-100/75">
+          {sala.game_name} · sala de {sala.host}
+        </p>
+        <h1 className="gold-text font-display text-3xl font-black">Se está jugando una revancha</h1>
+        <p className="max-w-md text-emerald-50/85">
+          Esta partida sigue sin ti. Quédate en la sala: cuando termine, entrarás en la siguiente.
+        </p>
+        <button type="button" className="btn-dark h-11 px-5" onClick={onLeave}>
+          Salir de la sala
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -184,7 +223,11 @@ function People({ sala }: { sala: SalaView }) {
       <span className="font-bold text-amber-200">Sala {sala.code}</span>
       {sala.members.map((member) => (
         <span key={member.name} className="flex items-center gap-1.5">
-          <span className={`h-2 w-2 rounded-full ${member.connected ? "bg-emerald-400" : "bg-stone-600"}`} />
+          {/* Quien no está en la mesa reacciona desde aquí. */}
+          <span
+            data-reaction-anchor={member.name}
+            className={`h-2 w-2 rounded-full ${member.connected ? "bg-emerald-400" : "bg-stone-600"}`}
+          />
           {member.name}
           {member.name === sala.you && <span className="text-stone-400">(tú)</span>}
           {!member.connected && <span className="text-stone-500">· desconectado</span>}

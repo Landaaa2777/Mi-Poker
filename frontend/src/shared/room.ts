@@ -14,6 +14,12 @@ export interface RoomPlay {
   subscribe: (listener: (state: unknown, instant: boolean) => void) => () => void;
   send: (message: object) => void;
   waiting: boolean; // hay una jugada enviada y el servidor aún no ha contestado
+  /**
+   * La mesa avisa de si ya ha terminado de reproducir lo último que llegó.
+   * La sala lo usa para no enseñar la revancha antes de que se vea cómo acabó
+   * la partida. Opcional: una mesa que no avise cuenta como ya terminada.
+   */
+  settle?: (settled: boolean) => void;
 }
 
 /** Lo que recibe la vista de sala de cada juego (`games/<juego>/<Juego>Room.tsx`). */

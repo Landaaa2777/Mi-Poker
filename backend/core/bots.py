@@ -48,14 +48,29 @@ class Bot(Protocol):
         ...
 
 
-def pick_names(count: int, taken: Iterable[str] = (), rng: random.Random | None = None) -> list[str]:
+def pick_names(
+    count: int,
+    taken: Iterable[str] = (),
+    rng: random.Random | None = None,
+    prefer: Iterable[str] = (),
+) -> list[str]:
     """`count` nombres distintos para los bots, sin repetir ninguno de `taken`.
+
+    Los de `prefer` van primero y en su orden, si están libres (así una
+    revancha repite los bots de la partida anterior); el resto, al azar.
 
     >>> len(set(pick_names(4)))
     4
+    >>> pick_names(2, prefer=["Vela", "Coral", "Musgo"])
+    ['Vela', 'Coral']
     """
     used = {name.casefold() for name in taken}
     free = [name for name in BOT_NAMES if name.casefold() not in used]
     if count > len(free):
         raise ValueError(f"Solo hay {len(free)} nombres libres para los bots")
-    return (rng or random).sample(free, count)
+    chosen: list[str] = []
+    for name in prefer:
+        if len(chosen) < count and name in free and name not in chosen:
+            chosen.append(name)
+    rest = [name for name in free if name not in chosen]
+    return chosen + (rng or random).sample(rest, count - len(chosen))

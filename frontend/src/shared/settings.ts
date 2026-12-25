@@ -19,6 +19,8 @@ export interface Settings {
   sortHand: boolean;
   /** Blackjack: enseñar la jugada de la estrategia básica cuando me toca decidir. */
   blackjackHint: boolean;
+  /** Salas: ver los bocadillos de reacción de los demás (y los míos). */
+  reactions: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -29,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   muted: false,
   sortHand: true,
   blackjackHint: false, // la pista se pide: por defecto, cada uno decide solo
+  reactions: true,
 };
 
 const STORAGE_KEY = "mi-poker.settings";
@@ -49,10 +52,8 @@ export function parseSettings(text: string | null): Settings {
     return DEFAULT_SETTINGS;
   }
   if (typeof saved !== "object" || saved === null) return DEFAULT_SETTINGS;
-  const { animations, view, musicVolume, effectsVolume, muted, sortHand, blackjackHint } = saved as Record<
-    string,
-    unknown
-  >;
+  const { animations, view, musicVolume, effectsVolume, muted, sortHand, blackjackHint, reactions } =
+    saved as Record<string, unknown>;
   return {
     animations: typeof animations === "boolean" ? animations : null,
     view: view === "2d" || view === "3d" ? view : null,
@@ -61,6 +62,7 @@ export function parseSettings(text: string | null): Settings {
     muted: typeof muted === "boolean" ? muted : DEFAULT_SETTINGS.muted,
     sortHand: typeof sortHand === "boolean" ? sortHand : DEFAULT_SETTINGS.sortHand,
     blackjackHint: typeof blackjackHint === "boolean" ? blackjackHint : DEFAULT_SETTINGS.blackjackHint,
+    reactions: typeof reactions === "boolean" ? reactions : DEFAULT_SETTINGS.reactions,
   };
 }
 

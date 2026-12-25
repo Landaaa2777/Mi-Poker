@@ -52,7 +52,9 @@ class PrismaRoom(RoomTable):
         super().__init__(context)
         options = self.options
         people = [person.name for person in context.people]
-        names = [*people, *pick_names(options.bots, taken=people)]
+        # En una revancha se repiten los bots de la partida anterior.
+        names = [*people, *pick_names(options.bots, taken=people, prefer=context.bot_names)]
+        self.bot_names = tuple(names[len(people):])
         self.game = PrismaGame(names, rules_for(options))
         self.bots: dict[int, PrismaBot] = {
             seat: create_bot(options.difficulty, name)

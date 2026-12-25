@@ -33,6 +33,7 @@ export default function PrismaRoom({ play }: RoomViewProps) {
   }, [server]);
 
   const settled = !busy;
+  useEffect(() => play.settle?.(settled), [play.settle, settled]); // la sala espera a que se vea el final
   const legal = server?.legal;
   const myTurn = settled && legal !== undefined && (legal.play.length > 0 || legal.draw || legal.pass);
   const mustDecide = settled && (legal?.choose_color === true || legal?.challenge === true || legal?.roulette === true);

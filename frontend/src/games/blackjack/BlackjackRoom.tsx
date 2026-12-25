@@ -50,6 +50,7 @@ export default function BlackjackRoom({ play }: RoomViewProps) {
   useEffect(() => () => setTableBalance(undefined), [setTableBalance]);
 
   const settled = !busy;
+  useEffect(() => play.settle?.(settled), [play.settle, settled]); // la sala espera a que se vea el final
   const myTurn = settled && server?.legal_actions != null && server.legal_actions.length > 0;
   const insurance = settled && server?.insurance_offered === true;
   const canBet =

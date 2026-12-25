@@ -47,7 +47,11 @@ class PokerRoom(RoomTable):
         people = [person.name for person in context.people]
         taken = {name.casefold() for name in people}
         free = [p for p in PERSONALITIES if p.name.casefold() not in taken]
-        personalities = random.sample(free, options.bots)
+        # En una revancha se repiten los bots de la partida anterior, en su orden.
+        again = [p for name in context.bot_names for p in free if p.name == name][: options.bots]
+        rest = [p for p in free if p not in again]
+        personalities = again + random.sample(rest, options.bots - len(again))
+        self.bot_names = tuple(p.name for p in personalities)
         names = (*people, *(p.name for p in personalities))
         self.game = Game(
             GameConfig(names, options.starting_stack, options.small_blind, options.big_blind)

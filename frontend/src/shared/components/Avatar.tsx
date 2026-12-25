@@ -24,6 +24,9 @@ export function Avatar({ name, size, ring }: Props) {
         background: `linear-gradient(145deg, hsl(${hue} 62% 56%), hsl(${(hue + 28) % 360} 58% 34%))`,
       }}
       aria-hidden
+      // Las reacciones de las salas salen encima del avatar de quien las manda
+      // (ver salas/components/ReactionLayer.tsx): así sirven en cualquier mesa.
+      data-reaction-anchor={name}
     >
       {name.trim().charAt(0).toUpperCase()}
     </span>

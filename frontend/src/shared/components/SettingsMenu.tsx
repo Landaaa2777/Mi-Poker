@@ -167,6 +167,23 @@ export function SettingsMenu({ settings, animations, reducedMotion, view, onChan
               {reducedMotion && " Tu sistema pide reducir el movimiento."}
             </p>
           </div>
+
+          <div className="border-t border-amber-400/25 pt-3">
+            <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
+              <span>Ver reacciones</span>
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-amber-400"
+                checked={settings.reactions}
+                onChange={(event) => onChange({ reactions: event.target.checked })}
+              />
+            </label>
+            <p className="mt-1 text-xs text-stone-400">
+              {settings.reactions
+                ? "En las salas con amigos, las reacciones salen sobre la placa de quien las manda."
+                : "Las reacciones de las salas no se enseñan."}
+            </p>
+          </div>
         </div>
       )}
     </div>
