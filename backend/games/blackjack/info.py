@@ -9,6 +9,7 @@ from core.session import SessionContext
 from .protocol import MAX_BOTS, BlackjackConfig, RoomConfig
 from .room import BlackjackRoom
 from .session import BlackjackSession
+from .stats import STATS
 
 
 def create_session(context: SessionContext) -> BlackjackSession:
@@ -31,4 +32,5 @@ GAME = GameInfo(
     create=create_session,
     room_options=RoomConfig,
     create_room=create_room,
+    stats=STATS,
 )

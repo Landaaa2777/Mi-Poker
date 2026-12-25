@@ -16,6 +16,7 @@ Ejemplo:
         create=create_session,     # crea la partida en el servidor
         room_options=RoomConfig,   # las opciones de una sala con amigos
         create_room=create_room,   # crea la partida de una sala, con varias personas
+        stats=STATS,               # sus estadísticas en el perfil (ver core/stats.py)
     )
 """
 
@@ -23,7 +24,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .stats import GameStats
 
 
 @dataclass(frozen=True)
@@ -45,6 +49,9 @@ class GameInfo:
     room_options: type | None = None
     # Crea la partida de una sala. Recibe un `RoomContext` (ver `core/room.py`).
     create_room: Callable[[Any], Any] | None = None
+    # Sus estadísticas en el perfil (ver `core/stats.py`). Sin ellas, el perfil
+    # no lo enseña. El poker no lo usa: sus estadísticas van aparte.
+    stats: GameStats | None = None
 
     @property
     def available(self) -> bool:

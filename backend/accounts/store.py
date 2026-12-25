@@ -15,7 +15,7 @@ from functools import cached_property
 from pathlib import Path
 
 from .passwords import DEFAULT_COST, Cost, hash_password, verify_password
-from .stats import HandOutcome, LevelStats
+from .stats import MAX, NOW, NOW_SUFFIX, SUM, HandOutcome, LevelStats, RoundRecord, StatRow
 
 USERNAME_MIN, USERNAME_MAX = 3, 16
 PASSWORD_MIN, PASSWORD_MAX = 8, 128
@@ -59,10 +59,32 @@ CREATE TABLE IF NOT EXISTS stats (
     games_won    INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, difficulty)
 );
+-- Estadísticas de los demás juegos (blackjack y Prisma): un contador por cuenta y
+-- juego y ámbito y modo y nombre. Un juego nuevo apunta las suyas aquí sin tocar
+-- el esquema (ver RoundRecord en stats.py).
+CREATE TABLE IF NOT EXISTS game_stats (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    game    TEXT    NOT NULL,             -- id del juego
+    scope   TEXT    NOT NULL,             -- contra quién: nivel de los bots (o bots a secas) o friends (salas)
+    variant TEXT    NOT NULL DEFAULT '',  -- modo del juego; vacío si solo tiene uno
+    stat    TEXT    NOT NULL,             -- nombre de la cifra
+    kind    TEXT    NOT NULL,             -- sum (se suma) o max (récord) o now (racha en curso)
+    value   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, game, scope, variant, stat)
+);
 """
 # Cada tabla se crea solo si falta, y las columnas nuevas se añaden al abrir:
 # una base de datos de una versión anterior se pone al día sola.
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
+
+# Las tres formas de guardar una cifra de `game_stats` (ver `RoundRecord`).
+_GAME_STAT = (
+    "INSERT INTO game_stats (user_id, game, scope, variant, stat, kind, value)"
+    " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, game, scope, variant, stat) DO UPDATE SET "
+)
+_ADD = _GAME_STAT + "value = value + excluded.value"  # contador: se suma
+_KEEP_MAX = _GAME_STAT + "value = MAX(value, excluded.value)"  # récord: se queda el mayor
+_SET = _GAME_STAT + "value = excluded.value"  # racha en curso: se sustituye
 
 
 @dataclass(frozen=True)
@@ -268,6 +290,43 @@ class AccountStore:
             LevelStats(level, played, won, biggest, best or None, games, games_won)
             for level, played, won, biggest, best, games, games_won in found
         ]
+
+    def record_round(self, user: User, record: RoundRecord) -> None:
+        """Apunta una ronda terminada de un juego con estadísticas genéricas (todo o nada).
+
+        No toca el saldo: eso lo hace cada juego con `add_chips`, aparte, para
+        que un fallo aquí nunca cambie las fichas de nadie.
+        """
+        where = (user.id, record.game, record.scope, record.variant)
+        with self._connect() as db:
+            for stat, amount in record.counts.items():
+                db.execute(_ADD, (*where, stat, SUM, int(amount)))
+            for stat, amount in record.records.items():
+                db.execute(_KEEP_MAX, (*where, stat, MAX, int(amount)))
+            for stat, won in record.streaks.items():
+                now = stat + NOW_SUFFIX
+                if won is not None:
+                    # Ganar alarga la racha en curso; no ganar la corta.
+                    row = db.execute(
+                        "SELECT value FROM game_stats WHERE user_id = ? AND game = ? AND scope = ?"
+                        " AND variant = ? AND stat = ?",
+                        (*where, now),
+                    ).fetchone()
+                    streak = (row[0] if row else 0) + 1 if won else 0
+                    db.execute(_SET, (*where, now, NOW, streak))
+                else:
+                    streak = 0  # ni alarga ni corta: solo se asegura de que la cifra exista
+                db.execute(_KEEP_MAX, (*where, stat, MAX, streak))
+
+    def game_stats(self, user: User, game: str) -> list[StatRow]:
+        """Todas las cifras guardadas de un juego (las del poker van aparte: ver `stats`)."""
+        with self._connect() as db:
+            found = db.execute(
+                "SELECT scope, variant, stat, kind, value FROM game_stats"
+                " WHERE user_id = ? AND game = ? ORDER BY scope, variant, stat",
+                (user.id, game),
+            ).fetchall()
+        return [StatRow(*row) for row in found]
 
     # --- Saldo ---
 

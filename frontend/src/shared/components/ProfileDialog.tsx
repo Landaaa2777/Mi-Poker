@@ -1,8 +1,9 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
-import { DAILY_CHIPS, fetchProfile, percent, type Profile, type User } from "../account";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { DAILY_CHIPS, fetchProfile, percent, type LevelStats, type Profile, type Stats, type User } from "../account";
 import { describeArrival, formatChips } from "../format";
 import { useNow } from "../useClock";
 import { Avatar } from "./Avatar";
+import { EmptyStats, GameStatsPanel, StatTile } from "./GameStatsPanel";
 
 interface Props {
   user: User;
@@ -13,24 +14,88 @@ interface Props {
 
 const dateFormat = new Intl.DateTimeFormat("es", { day: "numeric", month: "long", year: "numeric" });
 
-function Tile({ label, children, note }: { label: string; children: ReactNode; note?: string }) {
+const POKER = "poker"; // la pestaña del poker: sus estadísticas van aparte
+
+/** Las estadísticas del poker: el total y el desglose por nivel de los rivales. */
+function PokerStats({ total, levels }: { total: Stats; levels: LevelStats[] }) {
+  if (total.hands_played === 0) {
+    return (
+      <EmptyStats>
+        Todavía no has terminado ninguna mano de poker con esta cuenta. Juega una y vuelve por aquí.
+      </EmptyStats>
+    );
+  }
   return (
-    <div className="rounded-xl border border-amber-400/25 bg-black/35 px-3 py-2.5">
-      <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-200/70">
-        {label}
+    <>
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <StatTile label="Manos jugadas">{formatChips(total.hands_played)}</StatTile>
+        <StatTile label="Manos ganadas" note={`${percent(total.hands_won, total.hands_played)} % de las jugadas`}>
+          {formatChips(total.hands_won)}
+        </StatTile>
+        <StatTile label="Mayor bote ganado" note="fichas, en una mano">
+          {formatChips(total.biggest_win)}
+        </StatTile>
+        <StatTile label="Mejor mano" note={total.best_hand ? "enseñada en un showdown" : undefined}>
+          {total.best_hand ?? "—"}
+        </StatTile>
+        <StatTile label="Partidas jugadas">{formatChips(total.games_played)}</StatTile>
+        <StatTile label="Partidas ganadas" note="dejando sin fichas a todos">
+          {formatChips(total.games_won)}
+        </StatTile>
       </div>
-      <div className="mt-0.5 text-xl font-black tabular-nums text-amber-100">{children}</div>
-      {note && <div className="text-xs text-stone-400">{note}</div>}
-    </div>
+
+      <h3 className="mt-5 text-xs font-bold uppercase tracking-[0.16em] text-amber-200/75">
+        Según el nivel de los rivales
+      </h3>
+      <table className="mt-2 w-full text-sm tabular-nums">
+        <thead>
+          <tr className="text-left text-xs text-stone-400">
+            <th scope="col" className="py-1 font-semibold">
+              Nivel
+            </th>
+            <th scope="col" className="py-1 text-right font-semibold">
+              Manos
+            </th>
+            <th scope="col" className="py-1 text-right font-semibold">
+              Ganadas
+            </th>
+            <th scope="col" className="py-1 text-right font-semibold">
+              Partidas ganadas
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {levels.map((level) => (
+            <tr key={level.difficulty} className="border-t border-amber-400/15">
+              <th scope="row" className="py-1.5 text-left font-semibold text-amber-100">
+                {level.name}
+              </th>
+              <td className="py-1.5 text-right">{formatChips(level.hands_played)}</td>
+              <td className="py-1.5 text-right">
+                {formatChips(level.hands_won)}
+                <span className="text-stone-400"> ({percent(level.hands_won, level.hands_played)} %)</span>
+              </td>
+              <td className="py-1.5 text-right">
+                {formatChips(level.games_won)}
+                <span className="text-stone-400"> de {formatChips(level.games_played)}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
 
-/** Ventana de perfil: quién soy y cómo me ha ido en las manos jugadas con la cuenta. */
+/** Ventana de perfil: quién soy y cómo me ha ido en cada juego, con una pestaña por juego. */
 export function ProfileDialog({ user, balance, onClose, onSignOut }: Props) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const title = useId();
+  const tabsId = useId();
   const now = useNow();
+  const [tab, setTab] = useState(POKER);
+  const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
 
   // Se pide cada vez que se abre: las estadísticas cambian con cada mano.
   useEffect(() => {
@@ -53,9 +118,28 @@ export function ProfileDialog({ user, balance, onClose, onSignOut }: Props) {
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const stats = profile?.stats;
-  const total = stats?.total;
   const since = profile?.user.member_since;
+  // Una pestaña por juego: el poker primero y luego los demás, en el orden del menú.
+  const tabs = profile ? [{ id: POKER, name: "Poker" }, ...profile.games.map(({ id, name }) => ({ id, name }))] : [];
+  const current = tabs.some((entry) => entry.id === tab) ? tab : POKER;
+  const game = profile?.games.find((entry) => entry.id === current);
+
+  // Pestañas accesibles: con las flechas se va a la de al lado; Inicio y Fin, a la primera y la última.
+  function onTabKey(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const index = tabs.findIndex((entry) => entry.id === current);
+    const moves: Record<string, number> = {
+      ArrowRight: index + 1,
+      ArrowLeft: index - 1,
+      Home: 0,
+      End: tabs.length - 1,
+    };
+    const next = moves[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = (next + tabs.length) % tabs.length;
+    setTab(tabs[target].id);
+    tabButtons.current[target]?.focus();
+  }
 
   return (
     <div
@@ -114,72 +198,59 @@ export function ProfileDialog({ user, balance, onClose, onSignOut }: Props) {
         )}
         {!profile && !problem && <p className="mt-4 text-sm text-stone-400">Cargando…</p>}
 
-        {total && total.hands_played === 0 && (
-          <p className="mt-4 rounded-xl border border-amber-400/25 bg-black/35 px-3 py-4 text-center text-sm text-stone-300">
-            Todavía no has terminado ninguna mano con esta cuenta. Juega una y vuelve por aquí.
-          </p>
-        )}
-
-        {stats && total && total.hands_played > 0 && (
+        {profile && (
           <>
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              <Tile label="Manos jugadas">{formatChips(total.hands_played)}</Tile>
-              <Tile
-                label="Manos ganadas"
-                note={`${percent(total.hands_won, total.hands_played)} % de las jugadas`}
-              >
-                {formatChips(total.hands_won)}
-              </Tile>
-              <Tile label="Mayor bote ganado" note="fichas, en una mano">
-                {formatChips(total.biggest_win)}
-              </Tile>
-              <Tile label="Mejor mano" note={total.best_hand ? "enseñada en un showdown" : undefined}>
-                {total.best_hand ?? "—"}
-              </Tile>
-              <Tile label="Partidas jugadas">{formatChips(total.games_played)}</Tile>
-              <Tile label="Partidas ganadas" note="dejando sin fichas a todos">
-                {formatChips(total.games_won)}
-              </Tile>
+            <div
+              role="tablist"
+              aria-label="Estadísticas de cada juego"
+              className="mt-4 flex overflow-hidden rounded-full border border-amber-400/40 bg-black/50 text-sm font-extrabold"
+              onKeyDown={onTabKey}
+            >
+              {tabs.map((entry, index) => {
+                const selected = entry.id === current;
+                return (
+                  <button
+                    key={entry.id}
+                    ref={(button) => {
+                      tabButtons.current[index] = button;
+                    }}
+                    type="button"
+                    role="tab"
+                    id={`${tabsId}-tab-${entry.id}`}
+                    aria-selected={selected}
+                    aria-controls={`${tabsId}-panel-${entry.id}`}
+                    tabIndex={selected ? 0 : -1}
+                    className={`min-w-0 flex-1 truncate px-2 py-2 ${
+                      selected
+                        ? "bg-gradient-to-b from-btn-gold-top to-btn-gold-bottom text-ink-dark"
+                        : "text-amber-100 hover:bg-white/10"
+                    }`}
+                    onClick={() => setTab(entry.id)}
+                  >
+                    {entry.name}
+                  </button>
+                );
+              })}
             </div>
-
-            <h3 className="mt-5 text-xs font-bold uppercase tracking-[0.16em] text-amber-200/75">
-              Según el nivel de los rivales
-            </h3>
-            <table className="mt-2 w-full text-sm tabular-nums">
-              <thead>
-                <tr className="text-left text-xs text-stone-400">
-                  <th className="py-1 font-semibold">Nivel</th>
-                  <th className="py-1 text-right font-semibold">Manos</th>
-                  <th className="py-1 text-right font-semibold">Ganadas</th>
-                  <th className="py-1 text-right font-semibold">Partidas ganadas</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.levels.map((level) => (
-                  <tr key={level.difficulty} className="border-t border-amber-400/15">
-                    <td className="py-1.5 font-semibold text-amber-100">{level.name}</td>
-                    <td className="py-1.5 text-right">{formatChips(level.hands_played)}</td>
-                    <td className="py-1.5 text-right">
-                      {formatChips(level.hands_won)}
-                      <span className="text-stone-400">
-                        {" "}
-                        ({percent(level.hands_won, level.hands_played)} %)
-                      </span>
-                    </td>
-                    <td className="py-1.5 text-right">
-                      {formatChips(level.games_won)}
-                      <span className="text-stone-400"> de {formatChips(level.games_played)}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div
+              role="tabpanel"
+              id={`${tabsId}-panel-${current}`}
+              aria-labelledby={`${tabsId}-tab-${current}`}
+              tabIndex={0}
+              className="rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
+            >
+              {game ? (
+                <GameStatsPanel section={game} />
+              ) : (
+                <PokerStats total={profile.stats.total} levels={profile.stats.levels} />
+              )}
+            </div>
           </>
         )}
 
         <div className="mt-5 flex items-center justify-between gap-3">
           <p className="text-xs leading-relaxed text-stone-400">
-            Solo cuentan las manos que terminas con la sesión iniciada.
+            Solo cuentan las manos y las rondas que terminas con la sesión iniciada.
           </p>
           <button className="btn-dark h-9 shrink-0 px-3 text-sm" onClick={onSignOut}>
             Cerrar sesión

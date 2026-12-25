@@ -8,13 +8,17 @@
     POST /api/logout                                             sale
     GET  /api/me                                                 la cuenta de esta sesión
     GET  /api/profile                                            la cuenta y sus estadísticas
+                                                                 (de los tres juegos)
 
 Todas responden {"user": {"username": "...", "balance": 10000, "next_chips_at": ...} | null},
 o {"message": "..."} con un código de error. "next_chips_at" dice cuándo llegan
 las próximas fichas diarias (segundos desde 1970). El perfil añade
-"member_since", "email" (o null) y "stats": el total y el desglose por nivel de
-los rivales. La sesión viaja en una cookie que los scripts de la página no
-pueden leer; la contraseña no se guarda ni se devuelve nunca.
+"member_since", "email" (o null), "stats" (las del poker: el total y el desglose
+por nivel de los rivales) y "games": las de los demás juegos que llevan
+estadísticas (blackjack y Prisma), cada uno con sus cifras, su total, sus
+desgloses y cómo enseñarlos (ver `core/stats.py`). La sesión viaja en una
+cookie que los scripts de la página no pueden leer; la contraseña no se guarda
+ni se devuelve nunca.
 """
 
 from __future__ import annotations
@@ -42,6 +46,7 @@ from accounts import (
 from core.room import ROOM_LEVEL
 from games.poker.bots import LEVELS
 from games.poker.engine import CATEGORY_NAMES, HandCategory
+from games.registry import REGISTRY
 
 SESSION_COOKIE = "mi_poker_session"
 WRONG_CREDENTIALS = "Usuario o contraseña incorrectos"
@@ -108,6 +113,15 @@ def public_stats(stats: LevelStats) -> dict:
         "games_played": stats.games_played,
         "games_won": stats.games_won,
     }
+
+
+def game_sections(store: AccountStore, user: User) -> list[dict]:
+    """Las estadísticas de los juegos con estadísticas genéricas, en el orden del menú."""
+    return [
+        game.stats.section(game.id, game.name, store.game_stats(user, game.id))
+        for game in REGISTRY
+        if game.stats is not None
+    ]
 
 
 def account_routes(store: AccountStore, throttle: Throttle, on_logout: OnLogout) -> APIRouter:
@@ -201,6 +215,7 @@ def account_routes(store: AccountStore, throttle: Throttle, on_logout: OnLogout)
                     "email": store.email(user),
                 },
                 "stats": {"total": public_stats(total(played.values())), "levels": levels},
+                "games": game_sections(store, user),
             }
         )
 

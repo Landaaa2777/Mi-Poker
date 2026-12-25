@@ -9,11 +9,12 @@ from core.session import SessionContext
 from .protocol import MAX_BOTS, PrismaConfig, RoomConfig
 from .room import PrismaRoom
 from .session import PrismaSession
+from .stats import STATS
 
 
 def create_session(context: SessionContext) -> PrismaSession:
     """Una partida de Prisma nueva, todavía sin empezar."""
-    return PrismaSession(context.bot_delay, context.player_name)
+    return PrismaSession(context.bot_delay, context.player_name, context.account)
 
 
 def create_room(context: RoomContext) -> PrismaRoom:
@@ -31,4 +32,5 @@ GAME = GameInfo(
     create=create_session,
     room_options=RoomConfig,
     create_room=create_room,
+    stats=STATS,
 )

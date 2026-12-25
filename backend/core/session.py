@@ -9,9 +9,12 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from .bots import BOT_DELAY
+
+if TYPE_CHECKING:
+    from accounts import RoundRecord
 
 # Se llama cada vez que cambia el estado de la partida, para enviárselo al jugador.
 Listener = Callable[[], Awaitable[None]]
@@ -22,7 +25,7 @@ class SessionError(Exception):
 
 
 class TableAccount(Protocol):
-    """Lo que una partida con fichas necesita de la cuenta del jugador.
+    """Lo que una partida necesita de la cuenta del jugador: su saldo y sus estadísticas.
 
     Un invitado no tiene cuenta: sus fichas solo existen en la partida.
     """
@@ -37,6 +40,13 @@ class TableAccount(Protocol):
 
     def add_chips(self, chips: int) -> None:
         """Suma al saldo lo ganado en una ronda, o resta lo perdido si es negativo."""
+        ...
+
+    def record_round(self, record: RoundRecord) -> None:
+        """Apunta en las estadísticas una ronda terminada (ver `core/stats.py`).
+
+        Si falla, la partida sigue: el fallo solo se anota en el registro del servidor.
+        """
         ...
 
 

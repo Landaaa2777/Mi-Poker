@@ -25,6 +25,7 @@ from .protocol import (
     PlayerAction,
     options,
 )
+from .stats import round_record
 
 
 class BlackjackSession:
@@ -208,7 +209,7 @@ class BlackjackSession:
         return game.seats[self.human_seat].at_stake
 
     def _after_change(self) -> None:
-        """Al terminar una ronda, lo ganado o perdido se apunta en el saldo (una sola vez)."""
+        """Al terminar una ronda, lo ganado o perdido se apunta en el saldo y en las estadísticas (una sola vez)."""
         game = self.game
         assert game is not None
         if game.phase != Phase.COMPLETE or self._recorded_round == game.round_number:
@@ -216,6 +217,7 @@ class BlackjackSession:
         self._recorded_round = game.round_number
         if self.account is not None:
             self.account.add_chips(game.seats[self.human_seat].stack - self._stack_before)
+            self.account.record_round(round_record(game, self.human_seat, self._stack_before))
 
     def _stop_runner(self) -> None:
         if self._runner is not None:

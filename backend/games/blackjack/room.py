@@ -22,12 +22,13 @@ from typing import Annotated, Any
 from pydantic import Field, TypeAdapter
 
 from core.bots import pick_names
-from core.room import RoomContext, RoomTable
+from core.room import ROOM_LEVEL, RoomContext, RoomTable
 from core.session import SessionError
 from games.blackjack.bots import BlackjackBot, create_bot
 from games.blackjack.engine import Action, BlackjackGame, IllegalActionError, Phase, Rules, table_view
 
 from .protocol import Bet, Insurance, PlayerAction
+from .stats import round_record
 
 # En una sala se apuesta y se juega: sentarse y empezar lo lleva la sala.
 ROOM_MESSAGE = TypeAdapter(Annotated[Bet | PlayerAction | Insurance, Field(discriminator="type")])
@@ -208,7 +209,7 @@ class BlackjackRoom(RoomTable):
             self.cashed_out.add(seat)
 
     def _after_change(self) -> None:
-        """Al terminar una ronda, lo ganado o perdido por cada persona se apunta en su saldo."""
+        """Al terminar una ronda, lo ganado o perdido por cada persona se apunta en su saldo (y en sus estadísticas)."""
         game = self.game
         if game.phase != Phase.COMPLETE or self._recorded_round == game.round_number:
             return
@@ -217,6 +218,8 @@ class BlackjackRoom(RoomTable):
             account = self.person_at[seat].account
             if account is not None:
                 account.add_chips(game.seats[seat].stack - before)
+                if seat not in self.gone:  # quien se fue dejó la ronda a medias: no cuenta
+                    account.record_round(round_record(game, seat, before, ROOM_LEVEL))
 
     async def _bot_plays(self, seat: int) -> None:
         game = self.game

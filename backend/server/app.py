@@ -22,7 +22,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.types import Scope
 
-from accounts import DEFAULT_COST, AccountStore, Cost, HandOutcome, Throttle, User
+from accounts import DEFAULT_COST, AccountStore, Cost, HandOutcome, RoundRecord, Throttle, User
 from core import NOTICE
 from core.bots import BOT_DELAY
 from core.registry import GameInfo
@@ -66,7 +66,7 @@ class SinglePageApp(StaticFiles):
 
 
 class AccountAtTable:
-    """La cuenta de un jugador vista desde una de sus mesas: su saldo y dónde apuntar cada mano.
+    """La cuenta de un jugador vista desde una de sus mesas: su saldo y dónde apuntar cada mano o ronda.
 
     `elsewhere` dice cuántas fichas tiene sentadas en sus otras mesas (contra
     bots o en una sala). Una partida no se estropea porque falle la base de
@@ -101,6 +101,12 @@ class AccountAtTable:
             self.store.record_hand(self.user, outcome)
         except Exception:
             log.exception("No se pudo guardar el resultado de una mano")
+
+    def record_round(self, record: RoundRecord) -> None:
+        try:
+            self.store.record_round(self.user, record)
+        except Exception:
+            log.exception("No se pudo guardar el resultado de una ronda")
 
     def hand_abandoned(self, chips: int) -> None:
         try:

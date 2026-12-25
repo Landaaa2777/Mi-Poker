@@ -6,17 +6,18 @@ import asyncio
 from collections.abc import Callable
 from typing import Any
 
-from accounts import HandOutcome
+from accounts import HandOutcome, RoundRecord
 
 from .room import Person, RoomContext
 
 
 class FakeAccount:
-    """Una cuenta en memoria: su saldo cambia con cada mano, como la de verdad."""
+    """Una cuenta en memoria: su saldo cambia con cada mano, como la de verdad, y guarda lo que se apunta."""
 
     def __init__(self, balance: int = 10_000) -> None:
         self._balance = balance
         self.hands: list[HandOutcome] = []
+        self.rounds: list[RoundRecord] = []  # rondas apuntadas en las estadísticas genéricas
 
     def balance(self) -> int:
         return self._balance
@@ -30,6 +31,9 @@ class FakeAccount:
     def hand_finished(self, outcome: HandOutcome) -> None:
         self.hands.append(outcome)
         self.add_chips(outcome.chips_delta)
+
+    def record_round(self, record: RoundRecord) -> None:
+        self.rounds.append(record)
 
 
 def room_context(

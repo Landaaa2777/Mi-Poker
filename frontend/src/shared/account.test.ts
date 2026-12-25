@@ -103,8 +103,22 @@ describe("perfil", () => {
 
   it("devuelve la cuenta y sus estadísticas", async () => {
     const fetcher = reply(200, profile);
-    expect(await fetchProfile(fetcher)).toEqual({ ok: true, profile });
+    expect(await fetchProfile(fetcher)).toEqual({ ok: true, profile: { ...profile, games: [] } });
     expect(fetcher.mock.calls[0]).toEqual(["/api/profile", { credentials: "same-origin" }]);
+  });
+
+  it("trae también las estadísticas de los demás juegos", async () => {
+    const prisma = {
+      id: "prisma",
+      name: "Prisma",
+      played: "rounds_played",
+      empty: "Todavía nada.",
+      fields: [],
+      total: { rounds_played: 4 },
+      breakdowns: [],
+    };
+    const result = await fetchProfile(reply(200, { ...profile, games: [prisma, { id: "a medias" }] }));
+    expect(result).toEqual({ ok: true, profile: { ...profile, games: [prisma] } });
   });
 
   it("sin sesión, da el motivo", async () => {

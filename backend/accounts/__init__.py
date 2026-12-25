@@ -5,7 +5,7 @@ está en `server/`; aquí no hay nada de FastAPI.
 """
 
 from .passwords import DEFAULT_COST, Cost, hash_password, verify_password
-from .stats import HandOutcome, LevelStats, total
+from .stats import HandOutcome, LevelStats, RoundRecord, StatRow, combine, total
 from .store import (
     DAILY_CHIPS,
     DAILY_WAIT,
@@ -46,6 +46,8 @@ __all__ = [
     "EmailTaken",
     "HandOutcome",
     "LevelStats",
+    "RoundRecord",
+    "StatRow",
     "Throttle",
     "User",
     "UsernameTaken",
@@ -53,6 +55,7 @@ __all__ = [
     "check_email",
     "check_password",
     "check_username",
+    "combine",
     "hash_password",
     "token_hash",
     "total",

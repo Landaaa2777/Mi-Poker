@@ -5,13 +5,18 @@
 // La sesión va en una cookie que este código no puede leer. Quién soy lo dice
 // el servidor (`/api/me` y el mensaje "hello" de cada mesa), no se guarda aquí.
 
+import { readSections, type GameStatsSection } from "./stats";
+
+// Vive en stats.ts (lo usan todas las estadísticas); se sigue pudiendo importar desde aquí.
+export { percent } from "./stats";
+
 export interface User {
   username: string;
   balance: number; // fichas virtuales de la cuenta, contando las que tenga en la mesa
   next_chips_at: number | null; // cuándo llegan las próximas fichas diarias (segundos desde 1970)
 }
 
-/** Lo acumulado en las manos jugadas con la cuenta. */
+/** Lo acumulado en las manos de poker jugadas con la cuenta. */
 export interface Stats {
   hands_played: number;
   hands_won: number;
@@ -31,7 +36,8 @@ export interface Profile {
     member_since: number | null; // segundos desde 1970
     email: string | null; // opcional: sirve para entrar en vez del nombre
   };
-  stats: { total: Stats; levels: LevelStats[] };
+  stats: { total: Stats; levels: LevelStats[] }; // las del poker
+  games: GameStatsSection[]; // las de los demás juegos (blackjack, Prisma…), en el orden del menú
 }
 
 export type ProfileResult = { ok: true; profile: Profile } | { ok: false; message: string };
@@ -117,11 +123,6 @@ export function rememberSignedIn(storage = browserStorage()): void {
   }
 }
 
-/** Porcentaje entero de `part` sobre `whole`; 0 si no hay nada sobre lo que calcular. */
-export function percent(part: number, whole: number): number {
-  return whole > 0 ? Math.round((100 * part) / whole) : 0;
-}
-
 type Fetcher = typeof fetch;
 
 async function post(path: string, body: unknown, fetcher: Fetcher): Promise<AccountResult> {
@@ -188,7 +189,7 @@ export async function fetchProfile(fetcher: Fetcher = fetch): Promise<ProfileRes
     // Respuesta sin JSON: se trata abajo como un fallo inesperado.
   }
   if (response.ok && data?.user && data.stats) {
-    return { ok: true, profile: { user: data.user, stats: data.stats } };
+    return { ok: true, profile: { user: data.user, stats: data.stats, games: readSections(data.games) } };
   }
   return { ok: false, message: typeof data?.message === "string" ? data.message : UNEXPECTED };
 }

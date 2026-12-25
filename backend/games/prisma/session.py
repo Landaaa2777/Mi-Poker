@@ -14,12 +14,13 @@ import random
 from typing import Any
 
 from core.bots import BOT_DELAY, pick_names
-from core.session import Listener, SessionError
+from core.session import Listener, SessionError, TableAccount
 from games.prisma.bots import PrismaBot, create_bot
 from games.prisma.bots.simulation import apply
 from games.prisma.engine import IllegalMove, Phase, PrismaGame, table_view
 
 from .protocol import CLIENT_MESSAGE, ChooseColor, NewGame, Play, PrismaConfig, Roulette, options, rules_for
+from .stats import round_record
 
 HUMAN_SEAT = 0
 
@@ -27,9 +28,16 @@ HUMAN_SEAT = 0
 class PrismaSession:
     """Estado de la partida de Prisma de un jugador."""
 
-    def __init__(self, bot_delay: tuple[float, float] = BOT_DELAY, player_name: str | None = None) -> None:
+    def __init__(
+        self,
+        bot_delay: tuple[float, float] = BOT_DELAY,
+        player_name: str | None = None,
+        account: TableAccount | None = None,
+    ) -> None:
         self.bot_delay = bot_delay
         self.player_name = player_name  # con cuenta, el nombre en la mesa es el suyo
+        self.account = account  # con cuenta, cada ronda terminada se apunta en sus estadísticas
+        self._recorded_round = 0  # última ronda ya apuntada
         self.config: PrismaConfig | None = None
         self.game: PrismaGame | None = None
         self.bots: dict[int, PrismaBot] = {}
@@ -79,6 +87,9 @@ class PrismaSession:
                 game.next_round()
         except IllegalMove as error:
             raise SessionError(str(error)) from error
+        finally:
+            # Aunque la jugada no valga, la ronda pudo terminar antes (al pillar un bot a otro).
+            self._record_round()
         self._start_runner()
 
     def new_game(self, config: PrismaConfig) -> None:
@@ -87,6 +98,7 @@ class PrismaSession:
         self.config = config
         self.game = PrismaGame(names, rules_for(config))
         self.bots = {seat: create_bot(config.difficulty, name) for seat, name in enumerate(names) if seat != HUMAN_SEAT}
+        self._recorded_round = 0
         self.game.start_round()
         self._start_runner()
 
@@ -170,7 +182,19 @@ class PrismaSession:
                 return  # la partida cambió mientras el bot pensaba
             self._resolve_last_call()
             apply(game, seat, self.bots[seat])
+            self._record_round()
             await self._notify()
+
+    def _record_round(self) -> None:
+        """Al terminar una ronda, se apunta en las estadísticas (una sola vez), antes de enseñarla."""
+        game = self.game
+        if game is None or game.phase != Phase.ROUND_OVER or game.winner is None:
+            return
+        if self._recorded_round == game.round_number:
+            return
+        self._recorded_round = game.round_number
+        if self.account is not None and self.config is not None:
+            self.account.record_round(round_record(game, HUMAN_SEAT, self.config.difficulty))
 
     async def _notify(self) -> None:
         if self.listener is not None:

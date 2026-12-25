@@ -25,7 +25,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from core.bots import pick_names
-from core.room import RoomContext, RoomTable
+from core.room import ROOM_LEVEL, RoomContext, RoomTable
 from core.session import SessionError
 from games.prisma.bots import PrismaBot, create_bot
 from games.prisma.bots.levels import likeliest_color
@@ -34,6 +34,7 @@ from games.prisma.engine import IllegalMove, Phase, PrismaGame, table_view
 from games.prisma.engine.cards import Color
 
 from .protocol import ChooseColor, Play, Roulette, rules_for
+from .stats import round_record
 
 
 class RoomSimple(BaseModel):
@@ -59,6 +60,7 @@ class PrismaRoom(RoomTable):
             if seat >= len(people)
         }
         self._rng = random.Random()  # solo para el orden en que los bots se fijan en el "¡Última!"
+        self._recorded_round = 0  # última ronda ya apuntada en las estadísticas
         self.game.start_round()
 
     # --- Intenciones de las personas ---
@@ -92,6 +94,7 @@ class PrismaRoom(RoomTable):
             raise SessionError(str(error)) from error
         if message.type not in ("last", "catch"):
             self.timer.stop()  # la siguiente decisión tiene su tiempo entero
+        self._record_round()
         self.wake()
 
     # --- Estado ---
@@ -151,6 +154,23 @@ class PrismaRoom(RoomTable):
         self.bots[seat] = create_bot(self.options.difficulty, name)
 
     # --- Interno ---
+
+    async def _notify(self) -> None:
+        self._record_round()  # si la ronda ha terminado, se apunta antes de enseñarla
+        await super()._notify()
+
+    def _record_round(self) -> None:
+        """Al terminar una ronda, se apunta en las estadísticas de cada persona (una sola vez).
+
+        Quien se fue de la sala dejó la ronda a medias: a esa persona no le cuenta.
+        """
+        game = self.game
+        if game.phase != Phase.ROUND_OVER or game.winner is None or self._recorded_round == game.round_number:
+            return
+        self._recorded_round = game.round_number
+        for seat, person in self.person_at.items():
+            if seat not in self.gone and person.account is not None:
+                person.account.record_round(round_record(game, seat, ROOM_LEVEL))
 
     def _play_for(self, seat: int) -> None:
         """Se acabó su tiempo: lo más prudente, robar y pasar."""
